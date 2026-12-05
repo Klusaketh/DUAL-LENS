@@ -4,6 +4,12 @@ All notable changes to Dual Lens (Team Deep Spark).
 
 ## [Unreleased]
 
+### Changed — project rules published (2026-12-05)
+- New `docs/PROJECT_RULES.md`: the ten rules that must never break, the mandatory tests and how each phase is done, in one public file. Listed in the README documentation table.
+- References to the rules in `ASSUMPTIONS_AND_OPEN_DECISIONS.md`, `AUDIT_AND_IMPLEMENTATION_PLAN.md`, `UX_IMPLEMENTATION.md` and this changelog now point to `PROJECT_RULES.md`.
+- Local tool configuration files are no longer tracked in the repository.
+- No application code was changed.
+
 ### Decided — Phase 2 accounts and roles (2026-12-05)
 - OD-26: Supabase Auth for sign-up, e-mail confirmation, password reset and sessions. The prototype login is removed when it is replaced.
 - OD-27: move from SQLite to Supabase PostgreSQL (migrations, triggers, RLS) in Phase 2.
@@ -37,7 +43,7 @@ All notable changes to Dual Lens (Team Deep Spark).
 
 ### Added — Master prompt Phase 1: audit and architecture (2026-12-05)
 - `docs/AUDIT_AND_IMPLEMENTATION_PLAN.md`: feature status of the prototype against the 30 sections of the *Complete Product Implementation Master Prompt*, technical debt (T-01 … T-12), target architecture, phase plan 2–9, and the 17 mandatory test cases mapped to existing tests.
-- `docs/ASSUMPTIONS_AND_OPEN_DECISIONS.md` section 4.6: open decisions OD-26 … OD-40 raised by the master prompt, each with options and a recommendation. **None is approved yet.** OD-35 (running student code) conflicts with `CLAUDE.md` rule 10.
+- `docs/ASSUMPTIONS_AND_OPEN_DECISIONS.md` section 4.6: open decisions OD-26 … OD-40 raised by the master prompt, each with options and a recommendation. **None is approved yet.** OD-35 (running student code) conflicts with `PROJECT_RULES.md` rule 10.
 - Baseline test run before any change: 281 backend tests passed, 13 frontend tests passed, type check clean.
 
 ### Fixed
