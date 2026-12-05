@@ -1,0 +1,24 @@
+# Runtime
+fastapi==0.165.1
+opentelemetry-api==1.44.0  # 1.46 changed an API that this FastAPI version still uses
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+SQLAlchemy==2.0.44
+PyJWT==2.15.1
+python-multipart==0.0.34
+
+# Document text extraction and evidence matching
+PyMuPDF==2.2
+python-docx==1.2.0
+lxml==6.0.2  # used by python-docx and python-pptx
+python-pptx==1.0.2
+RapidFuzz==3.14.7
+
+# AI providers (only called when AI_MODE=real)
+openai==3.63.0
+anthropic==2.17.0
+
+# Tests
+pytest==9.2.0
+httpx==0.29.0

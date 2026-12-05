@@ -1,0 +1,29 @@
+{
+  "name": "dual-lens-frontend",
+  "version": "1.0.0-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "start": "next start -p 3100",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"evaluations/*.test.ts\" \"dashboard/*.test.ts\" \"lib/*.test.ts\""
+  },
+  "dependencies": {
+    "geist": "1.9.2",
+    "lucide-react": "1.87.0",
+    "motion": "15.0.1",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3"
+  }
+}
