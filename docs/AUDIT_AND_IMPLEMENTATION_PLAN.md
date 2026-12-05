@@ -12,7 +12,7 @@
 The master prompt asks us to turn the prototype into a production-ready platform. Before any code changes, this document records:
 
 1. what the prototype already does, checked in the code and by running the tests;
-2. where the master prompt conflicts with decisions the team already approved, or with the rules in `CLAUDE.md`;
+2. where the master prompt conflicts with decisions the team already approved, or with the rules in `PROJECT_RULES.md`;
 3. a phase-by-phase plan, and which decisions the team must make before each phase.
 
 No application code was changed in Phase 1.
@@ -51,7 +51,7 @@ The two AI evaluators get one frozen input package (SHA-256 hash), are called se
 
 ### 3.2 Feature status against the master prompt
 
-**Done** = works and has tests. **Partial** = some of it works. **Not started**. **Conflict** = would break an approved decision or a `CLAUDE.md` rule, so the team must decide first.
+**Done** = works and has tests. **Partial** = some of it works. **Not started**. **Conflict** = would break an approved decision or a `PROJECT_RULES.md` rule, so the team must decide first.
 
 | § | Feature | Status | What exists | What is missing |
 |---|---|---|---|---|
@@ -73,7 +73,7 @@ The two AI evaluators get one frozen input package (SHA-256 hash), are called se
 | 18 | AI dashboard | Partial | Submissions, completed evaluations, pending reviews, average final score, status chart, A-vs-B chart, recent activity; all from real records | Agreement percentage, average duration, model usage, cost, red-flag counts. Metrics are computed in the browser from one request per hackathon |
 | 19 | Cost-aware model selection | Partial (data only) | Tokens, latency and retry count stored on every evaluation | Price table, cost estimate, failure rate view, model choice per hackathon |
 | 20 | Consistency testing | Not started | — | Everything |
-| 21 | Automatic code testing | **Conflict** | — | Breaks `CLAUDE.md` rule 10 (see OD-35) |
+| 21 | Automatic code testing | **Conflict** | — | Breaks `PROJECT_RULES.md` rule 10 (see OD-35) |
 | 22 | Student feedback | Partial | After release: final score, final criterion scores, strengths and recommendations (OD-16) | Missing-evidence notes, criterion-wise suggestions linked to evidence |
 | 23 | What-if simulator | Not started | — | Everything |
 | 24 | Bias monitoring | Not started | — | Everything |
@@ -109,7 +109,7 @@ The two AI evaluators get one frozen input package (SHA-256 hash), are called se
 
 ## 5. Conflicts and new decisions
 
-Some requests in the master prompt change decisions the team approved (OD-01 … OD-25) or break a rule in `CLAUDE.md`. They are **not resolved here**. Each one is listed in `ASSUMPTIONS_AND_OPEN_DECISIONS.md` section 4.6 with options and a recommendation.
+Some requests in the master prompt change decisions the team approved (OD-01 … OD-25) or break a rule in `PROJECT_RULES.md`. They are **not resolved here**. Each one is listed in `ASSUMPTIONS_AND_OPEN_DECISIONS.md` section 4.6 with options and a recommendation.
 
 | ID | Topic | Changes | Recommendation (short) | Needed before |
 |---|---|---|---|---|
@@ -122,7 +122,7 @@ Some requests in the master prompt change decisions the team approved (OD-01 …
 | OD-32 | Finding feature claims in slides | new | Separate AI step, checked like evaluator output, never sees scores | Phase 5 |
 | OD-33 | Do red flags change the decision? | verification rule | A short fixed list forces human review; the rest is display only | Phase 5 |
 | OD-34 | Third AI model | A-04, TD-02 | Advisory only: never finalizes | Phase 7 |
-| OD-35 | Running student code | **`CLAUDE.md` rule 10** | Keep rule 10; do not build | Phase 7 |
+| OD-35 | Running student code | **`PROJECT_RULES.md` rule 10** | Keep rule 10; do not build | Phase 7 |
 | OD-36 | Cost estimates and model choice | OD-04 | Admin price table, labelled "estimate"; model locked per hackathon | Phase 6–7 |
 | OD-37 | Similarity checking | new | Same hackathon only, organizers and admins only, "not proof" | Phase 7 |
 | OD-38 | Consistency testing | new | Admin only, cost shown first, at most 5 repeats, never official | Phase 7 |
@@ -142,7 +142,7 @@ Some requests in the master prompt change decisions the team approved (OD-01 …
 
 ## 6. Target architecture
 
-The rules in `CLAUDE.md` do not change. New steps are added **before** the frozen package (so both models still get identical input) and **after** verification (so they only add information for humans).
+The rules in `PROJECT_RULES.md` do not change. New steps are added **before** the frozen package (so both models still get identical input) and **after** verification (so they only add information for humans).
 
 ```
 Submission: documents + GitHub URL + demo URL
@@ -190,7 +190,7 @@ Submission: documents + GitHub URL + demo URL
 
 ## 7. Phase plan
 
-Each phase follows `CLAUDE.md`: explain → list files → build → run tests → update docs and changelog → summarise → **ask for approval**. Large phases are built in slices; each slice is tested before the next starts.
+Each phase follows `PROJECT_RULES.md`: explain → list files → build → run tests → update docs and changelog → summarise → **ask for approval**. Large phases are built in slices; each slice is tested before the next starts.
 
 ### Phase 2 — Accounts, hackathons, rubrics, submissions
 
