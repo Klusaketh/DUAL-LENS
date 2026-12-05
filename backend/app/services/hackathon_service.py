@@ -1,0 +1,168 @@
+"""Hackathons, evaluator assignment and teams."""
+
+import uuid
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models import Hackathon, HackathonEvaluator, Submission, Team, TeamMember, User
+from app.models.enums import HackathonStatus, SubmissionStatus, UserRole
+from app.schemas.hackathons import HackathonCreate, HackathonUpdate
+from app.security.permissions import has_conflict_of_interest
+from app.services import audit_service
+from app.utils.errors import (
+    ConflictError,
+    DeadlinePassedError,
+    InvalidStateError,
+    NotFoundError,
+    RequestValidationFailed,
+)
+from app.utils.time import utc_now
+
+STATUS_STEPS = {
+    (HackathonStatus.DRAFT, HackathonStatus.OPEN),
+    (HackathonStatus.OPEN, HackathonStatus.CLOSED),
+}
+EDITABLE = (HackathonStatus.DRAFT, HackathonStatus.OPEN, HackathonStatus.CLOSED)
+FINISHED = (SubmissionStatus.AUTO_FINALIZED, SubmissionStatus.MANUALLY_FINALIZED, SubmissionStatus.FAILED)
+
+
+def submissions_open(hackathon: Hackathon) -> bool:
+    return hackathon.status == HackathonStatus.OPEN and utc_now() < hackathon.submission_deadline
+
+
+def ensure_submissions_open(hackathon: Hackathon) -> None:
+    if not submissions_open(hackathon):
+        raise DeadlinePassedError("Submissions are closed for this hackathon.")
+
+
+def create_hackathon(db: Session, organizer: User, data: HackathonCreate) -> Hackathon:
+    hackathon = Hackathon(id=uuid.uuid4(), created_by=organizer.id, **data.model_dump())
+    db.add(hackathon)
+    db.flush()
+    audit_service.record(
+        db, "HACKATHON_CREATED", "hackathon", hackathon.id,
+        actor=organizer, hackathon_id=hackathon.id, details={"title": hackathon.title},
+    )
+    db.commit()
+    return hackathon
+
+
+def update_hackathon(db: Session, organizer: User, hackathon: Hackathon, data: HackathonUpdate) -> Hackathon:
+    if hackathon.status not in EDITABLE:
+        raise InvalidStateError(
+            "The hackathon cannot be changed after evaluation has started.",
+            {"current_status": hackathon.status.value},
+        )
+    changes = {name: value for name, value in data.model_dump(exclude_unset=True).items() if value is not None}
+    new_status = changes.get("status")
+    if new_status == hackathon.status:
+        changes.pop("status")
+    elif new_status and (hackathon.status, new_status) not in STATUS_STEPS:
+        raise InvalidStateError(
+            "The status can only go from draft to open to closed.",
+            {"current_status": hackathon.status.value},
+        )
+    for name, value in changes.items():
+        setattr(hackathon, name, value)
+    db.flush()
+    audit_service.record(
+        db, "HACKATHON_UPDATED", "hackathon", hackathon.id, actor=organizer, hackathon_id=hackathon.id,
+        details={"changed_fields": sorted(changes), "status": hackathon.status.value},
+    )
+    db.commit()
+    return hackathon
+
+
+def assign_evaluator(db: Session, organizer: User, hackathon: Hackathon, user_id: uuid.UUID) -> User:
+    evaluator = db.get(User, user_id)
+    if evaluator is None or not evaluator.is_active:
+        raise NotFoundError("User not found.")
+    if evaluator.role != UserRole.EVALUATOR:
+        raise RequestValidationFailed("This user does not have the evaluator role.")
+    if db.get(HackathonEvaluator, (hackathon.id, user_id)):
+        raise ConflictError("This evaluator is already assigned.")
+    if has_conflict_of_interest(db, evaluator, hackathon.id):
+        raise RequestValidationFailed("This evaluator is a member of a team in this hackathon.")
+    db.add(HackathonEvaluator(hackathon_id=hackathon.id, user_id=user_id, assigned_by=organizer.id))
+    db.flush()
+    audit_service.record(
+        db, "EVALUATOR_ASSIGNED", "user", user_id, actor=organizer, hackathon_id=hackathon.id
+    )
+    db.commit()
+    return evaluator
+
+
+def release_results(db: Session, organizer: User, hackathon: Hackathon) -> Hackathon:
+    if hackathon.results_released_at is not None:
+        raise InvalidStateError("The results have already been released.")
+    if hackathon.status != HackathonStatus.EVALUATING:
+        raise InvalidStateError(
+            "Results can be released only after evaluation.", {"current_status": hackathon.status.value}
+        )
+    unfinished = db.scalar(
+        select(func.count())
+        .select_from(Submission)
+        .where(Submission.hackathon_id == hackathon.id, Submission.status.not_in(FINISHED))
+    )
+    if unfinished:
+        raise InvalidStateError(
+            f"{unfinished} submission(s) are not finished yet.", {"unfinished_submissions": unfinished}
+        )
+    hackathon.results_released_at = utc_now()
+    hackathon.status = HackathonStatus.COMPLETED
+    db.flush()
+    audit_service.record(
+        db, "RESULTS_RELEASED", "hackathon", hackathon.id, actor=organizer, hackathon_id=hackathon.id
+    )
+    db.commit()
+    return hackathon
+
+
+# --- Teams -------------------------------------------------------------------
+
+
+def _ensure_has_no_team(db: Session, hackathon_id: uuid.UUID, user_id: uuid.UUID, message: str) -> None:
+    query = select(TeamMember).where(TeamMember.hackathon_id == hackathon_id, TeamMember.user_id == user_id)
+    if db.scalar(query):
+        raise ConflictError(message)
+
+
+def create_team(db: Session, student: User, hackathon: Hackathon, name: str) -> Team:
+    ensure_submissions_open(hackathon)
+    _ensure_has_no_team(db, hackathon.id, student.id, "You are already in a team for this hackathon.")
+    if db.scalar(select(Team).where(Team.hackathon_id == hackathon.id, Team.name == name)):
+        raise ConflictError("This team name is already taken.")
+    team = Team(id=uuid.uuid4(), hackathon_id=hackathon.id, name=name, created_by=student.id)
+    db.add(team)
+    db.flush()
+    db.add(TeamMember(team_id=team.id, user_id=student.id, hackathon_id=hackathon.id, member_role="leader"))
+    db.flush()
+    audit_service.record(
+        db, "TEAM_CREATED", "team", team.id, actor=student, hackathon_id=hackathon.id, details={"name": name}
+    )
+    db.commit()
+    return team
+
+
+def add_member(db: Session, leader: User, team_id: uuid.UUID, email: str) -> Team:
+    team = db.get(Team, team_id)
+    membership = db.get(TeamMember, (team_id, leader.id))
+    if team is None or membership is None:
+        raise NotFoundError("Team not found.")
+    if membership.member_role != "leader":
+        raise InvalidStateError("Only the team leader can add members.")
+    ensure_submissions_open(db.get_one(Hackathon, team.hackathon_id))
+    student = db.scalar(select(User).where(User.email == email.lower()))
+    if student is None or student.role != UserRole.STUDENT or not student.is_active:
+        raise NotFoundError("No registered student has this email.")
+    _ensure_has_no_team(db, team.hackathon_id, student.id, "This student is already in a team.")
+    db.add(TeamMember(team_id=team.id, user_id=student.id, hackathon_id=team.hackathon_id))
+    db.flush()
+    audit_service.record(
+        db, "TEAM_MEMBER_ADDED", "team", team.id, actor=leader, hackathon_id=team.hackathon_id,
+        details={"added_user_id": str(student.id)},
+    )
+    db.commit()
+    db.refresh(team)
+    return team
