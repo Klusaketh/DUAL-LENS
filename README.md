@@ -122,6 +122,7 @@ Write each setting on its own line. The models must support structured output (J
 
 | Document                                                                         | Contents                                                                                                 |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [docs/PROJECT_RULES.md](docs/PROJECT_RULES.md)                                   | The ten rules that must never break, the mandatory tests and how each phase is done                      |
 | [docs/AUDIT_AND_IMPLEMENTATION_PLAN.md](docs/AUDIT_AND_IMPLEMENTATION_PLAN.md)   | Audit of the prototype against the master prompt, and the plan for phases 2–9                            |
 | [docs/ASSUMPTIONS_AND_OPEN_DECISIONS.md](docs/ASSUMPTIONS_AND_OPEN_DECISIONS.md) | Assumptions, the 25 approved design decisions and the open decisions OD-26 … OD-40                      |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)                                     | Functional and non-functional requirements, user stories, acceptance criteria, exclusions                |

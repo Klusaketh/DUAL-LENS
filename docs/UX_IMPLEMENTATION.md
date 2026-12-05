@@ -82,7 +82,7 @@ Status: **Done** = works and was checked in the browser. **Partly** = some of it
 | 3 | Forms and actions: validation, autosave, `Ctrl/⌘ S`, optimistic updates, confirmations, throttling (1, 6, 8, 9, 13, 19) | Yes: CSV export limit; conflict check for rubric drafts (D-3) |
 | 4 | Onboarding, mobile pass, all roles and workflows, screenshots, final report (15, 16, 18) | Depends on D-4 |
 
-Each phase ends with tests, updated documents and a request for approval (CLAUDE.md).
+Each phase ends with tests, updated documents and a request for approval (PROJECT_RULES.md).
 
 ---
 
