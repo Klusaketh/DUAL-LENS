@@ -1,0 +1,92 @@
+// Turns API codes into readable text.
+
+/** Evaluator A is always OpenAI, evaluator B is always Anthropic Claude. */
+export const COMPANIES = { A: "OpenAI", B: "Anthropic Claude" } as const;
+
+const PROVIDERS: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic Claude" };
+
+/** The provider that the server stored for an evaluation. */
+export function providerName(provider: string): string {
+  return PROVIDERS[provider] ?? label(provider);
+}
+
+const STATUSES: Record<string, string> = {
+  awaiting_evaluations: "Submitted",
+  awaiting_verification: "Verifying",
+  auto_finalized: "Auto-finalized",
+  manual_review_required: "Human review required",
+  manually_finalized: "Finalized by human",
+  validation_failed: "Invalid output",
+  extracted: "Text extracted",
+  needs_ocr: "Needs OCR",
+};
+
+/** Short names for status codes in badges. */
+export function statusText(code: string): string {
+  return STATUSES[code] ?? label(code);
+}
+
+const POLICIES: Record<string, string> = {
+  mean_of_two_v1: "Final score: mean of A and B",
+  human_review: "Final score: decided by a human",
+};
+
+export function policyText(method: string): string {
+  return POLICIES[method] ?? `Final score: ${label(method)}`;
+}
+
+const REASONS: Record<string, string> = {
+  SCORE_DIFFERENCE_EXCEEDS_THRESHOLD: "The two totals differ by more than 5 marks",
+  SUSPECTED_PROMPT_INJECTION: "The document may contain instructions for the AI",
+  JOB_INTERRUPTED: "The evaluation was interrupted",
+  NO_AI_EVALUATION: "No AI evaluation exists for this submission",
+};
+
+const PROBLEMS: Record<string, string> = {
+  MISSING: "has no result",
+  FAILED: "did not answer",
+  INVALID: "gave an invalid answer",
+  PROVIDER_MISMATCH: "has the wrong provider",
+  INPUT_MISMATCH: "used a different input",
+};
+
+export function reasonText(code: string): string {
+  const match = code.match(/^EVALUATION_([AB])_(.+)$/);
+  if (match) return `Evaluator ${match[1]} ${PROBLEMS[match[2]] ?? match[2]}`;
+  return REASONS[code] ?? code;
+}
+
+/** "manual_review_required" -> "Manual review required" */
+export function label(code: string): string {
+  const text = code.replace(/_/g, " ").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** "82.500" -> "82.5", without turning the score into a floating point number. */
+export function score(value: string | null | undefined): string {
+  if (value === null || value === undefined) return "–";
+  return value.includes(".") ? value.replace(/\.?0+$/, "") : value;
+}
+
+export function dateTime(value: string | null): string {
+  return value ? new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "–";
+}
+
+/** "5 min ago", for lists of recent events. */
+export function timeAgo(value: string): string {
+  const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 24 * 60) return `${Math.round(minutes / 60)} h ago`;
+  return dateTime(value);
+}
+
+export function fileSize(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Scores have half-mark steps, so adding them as whole half-marks is exact. */
+export function sumScores(values: string[]): string {
+  const halves = values.reduce((sum, value) => sum + Math.round(Number(value || 0) * 2), 0);
+  return String(halves / 2);
+}
