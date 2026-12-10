@@ -42,6 +42,7 @@
 | TD-21 | Move from SQLite to Supabase PostgreSQL in Phase 2 | **Decided (OD-27, 2026-12-05)** |
 | TD-22 | Role onboarding: students self-register, organizers request + admin approval, judges by invitation | **Decided (OD-41, OD-42, 2026-12-05)** |
 | TD-23 | Required student profile fields | **Decided (OD-43, 2026-12-05)** |
+| TD-24 | Auth e-mails sent by Mailjet through Supabase custom SMTP | **Decided (2026-12-05)**; sender domain pending |
 
 ---
 
@@ -146,6 +147,12 @@
 ## TD-23 — Student profile fields — **Decided (OD-43)**
 - **Selected:** roll number, institution, department and year of study are required for students; roll number unique within one institution (database constraint).
 - **Reason:** organizers need to identify participants. These fields are never sent to AI providers (OD-21).
+
+## TD-24 — E-mail delivery: Mailjet via Supabase custom SMTP — **Decided (2026-12-05)**
+- **Selected by the team:** Mailjet sends the sign-up confirmation, password reset and invitation e-mails. Supabase Auth sends them through Mailjet's SMTP relay (`in-v3.mailjet.com`, port 465 with SSL or 587 with TLS; user name = Mailjet API key, password = Mailjet secret key).
+- **Where the credentials live:** only in the Supabase dashboard (Authentication → Emails → SMTP Settings). Never in this repository, an `.env` file, the frontend or a chat.
+- **Sender identity:** an address on a domain the team owns, with the SPF and DKIM records Mailjet gives published in that domain's DNS, and the domain validated in Mailjet. A free webmail sender (for example `@gmail.com`) fails DMARC checks when sent through Mailjet, so the e-mails land in spam or are refused. **Pending: the team's domain.**
+- **Limits (Mailjet free plan, checked 2026-12-05):** 200 e-mails per day and 6,000 per month; e-mails over the daily limit are queued until the next day. Supabase's e-mail rate limit is set per hour; 8 per hour is the highest value that can never pass 200 per day. Revisit before public registration opens (a busy registration day may need a paid plan).
 
 ## TD-14 — Authorization in two layers
 - **Selected:** FastAPI dependencies check role and ownership on every endpoint; RLS is enabled on all tables as defense in depth. Students get 404 for other teams' data.

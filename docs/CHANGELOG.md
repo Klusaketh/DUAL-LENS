@@ -4,6 +4,11 @@ All notable changes to Dual Lens (Team Deep Spark).
 
 ## [Unreleased]
 
+### Changed — no search for students (2026-12-07)
+- Team decision: the student workspace has only "My hackathons" and "Settings", so the search bar and the command palette (`Ctrl K`) were only clutter there. Students no longer see the search bar, `Ctrl K` opens nothing, and the keyboard-shortcuts list leaves the palette out. Organizers, judges and admins keep both.
+- Files: `frontend/components/Shell.tsx`, `frontend/components/ShortcutsDialog.tsx`, `docs/UX_IMPLEMENTATION.md`.
+- Checked: type check clean, 26 frontend unit tests passed, the dev server compiles the student page without errors. Not yet checked by eye in a browser.
+
 ### Changed — project rules published (2026-12-05)
 - New `docs/PROJECT_RULES.md`: the ten rules that must never break, the mandatory tests and how each phase is done, in one public file. Listed in the README documentation table.
 - References to the rules in `ASSUMPTIONS_AND_OPEN_DECISIONS.md`, `AUDIT_AND_IMPLEMENTATION_PLAN.md`, `UX_IMPLEMENTATION.md` and this changelog now point to `PROJECT_RULES.md`.

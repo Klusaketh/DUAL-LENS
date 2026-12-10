@@ -52,7 +52,7 @@ Status: **Done** = works and was checked in the browser. **Partly** = some of it
 |---|---|---|---|
 | 1 | Optimistic UI | Planned (Phase 3) | Only for low-risk changes (assign an evaluator, remove an uploaded file), with rollback. Evaluation, verification, finalize and release are **never** shown as done before the server confirms |
 | 2 | Skeleton loaders | Partly | Skeleton bars exist. Phase 2: skeletons shaped like tables, cards, the comparison and the review screen |
-| 3 | Command palette | **Done** (Phase 1) | `Ctrl/⌘ K` or the search button. Pages and actions of the own role, search in own hackathons, projects and pending reviews |
+| 3 | Command palette | **Done** (Phase 1) | `Ctrl/⌘ K` or the search button. Pages and actions of the own role, search in own hackathons, projects and pending reviews. **Not for students** (team decision 2026-12-07): their workspace has two pages and nothing to search |
 | 4 | Persistent sidebar | **Done** (Phase 1) | Collapses to icons (button or `[`), remembered in this browser, active page marked, role-specific, drawer on phones |
 | 5 | Loading and empty states | Partly | Most lists have them. Done in Phase 1: "no results" in the palette, error states with a next step. Phase 2: lists (P-11) |
 | 6 | Autosave | Decision D-3 | Phase 3 |
@@ -104,7 +104,7 @@ Also: "test both AI integrations" cannot be done with real models until the team
 
 ### What it does (in simple words)
 
-- **Command palette.** Press `Ctrl K` (`⌘ K` on a Mac) or click "Search or jump to…". Type a page, an action or the name of a hackathon, project or team. Arrow keys move, `Enter` opens, `Esc` closes. Each role sees only its own pages and records. The records come from the same endpoints as the pages, so the backend still checks every permission.
+- **Command palette.** Press `Ctrl K` (`⌘ K` on a Mac) or click "Search or jump to…". Type a page, an action or the name of a hackathon, project or team. Arrow keys move, `Enter` opens, `Esc` closes. Each role sees only its own pages and records. The records come from the same endpoints as the pages, so the backend still checks every permission. Students have no search bar and no palette; for them `Ctrl K` does what the browser normally does.
 - **Sidebar.** The button at the bottom (or the `[` key) collapses it to icons. The browser remembers the choice. Phones keep the drawer.
 - **Shortcuts.** `?` lists them all. Single keys do nothing while you type in a field.
 - **404 page.** Unknown addresses show a branded page with a way back.
