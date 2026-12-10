@@ -56,6 +56,8 @@ function AppFrame({ user, path, children }: { user: User; path: string; children
   const [help, setHelp] = useState(false);
   const [session, setSession] = useState(false);
   const desktop = useDesktop();
+  // A student has two pages and nothing to search, so students get no search bar and no palette.
+  const searchable = user.role !== "student";
 
   // The session dialog opens by itself once, when the server ends the login.
   useEffect(() => {
@@ -64,7 +66,7 @@ function AppFrame({ user, path, children }: { user: User; path: string; children
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (isModKey(event, "k")) {
+      if (searchable && isModKey(event, "k")) {
         event.preventDefault(); // the browser would focus its own address bar
         setPalette((open) => !open);
         return;
@@ -85,7 +87,7 @@ function AppFrame({ user, path, children }: { user: User; path: string; children
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [collapsed, setCollapsed]);
+  }, [collapsed, setCollapsed, searchable]);
 
   const actions: Command[] = [
     ...(user.role === "organizer"
@@ -112,10 +114,12 @@ function AppFrame({ user, path, children }: { user: User; path: string; children
       <MockBanner />
       <ConnectionBanner />
       <SessionNotice open={session} onOpenChange={setSession} />
-      <TopBar user={user} path={path} onSearch={() => setPalette(true)} onHelp={() => setHelp(true)} />
+      <TopBar user={user} path={path} onSearch={searchable ? () => setPalette(true) : undefined} onHelp={() => setHelp(true)} />
       <main id="content" className="mx-auto max-w-[80rem] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
-      <CommandPalette key={user.id} role={user.role} open={palette} actions={actions} onClose={() => setPalette(false)} />
-      <ShortcutsDialog open={help} onClose={() => setHelp(false)} />
+      {searchable && (
+        <CommandPalette key={user.id} role={user.role} open={palette} actions={actions} onClose={() => setPalette(false)} />
+      )}
+      <ShortcutsDialog open={help} palette={searchable} onClose={() => setHelp(false)} />
     </div>
   );
 }
@@ -178,7 +182,8 @@ function Sidebar({ user, path, collapsed = false, onToggle }: {
   );
 }
 
-function TopBar({ user, path, onSearch, onHelp }: { user: User; path: string; onSearch: () => void; onHelp: () => void }) {
+/** Without `onSearch` the top bar has no search button (students). */
+function TopBar({ user, path, onSearch, onHelp }: { user: User; path: string; onSearch?: () => void; onHelp: () => void }) {
   const { logout } = useAuth();
   const mod = useModLabel();
   const drawer = useRef<HTMLDialogElement>(null);
@@ -194,13 +199,15 @@ function TopBar({ user, path, onSearch, onHelp }: { user: User; path: string; on
         <p className="hidden truncate text-sm text-muted lg:block">{WORKSPACES[user.role]}</p>
       </div>
       <div className="flex items-center gap-1.5 sm:gap-3">
-        <button type="button" onClick={onSearch} aria-label="Search and jump to pages"
-          className="flex size-10 items-center justify-center gap-2 rounded-lg text-soft transition-colors hover:bg-subtle sm:h-9 sm:w-48 sm:justify-start sm:border sm:border-line sm:bg-surface sm:px-3 sm:text-muted sm:shadow-card sm:hover:border-line-strong sm:hover:bg-surface lg:w-72">
-          <Search aria-hidden className="size-4 shrink-0" />
-          <span className="hidden min-w-0 flex-1 whitespace-nowrap text-left text-sm sm:block lg:hidden">Search…</span>
-          <span className="hidden min-w-0 flex-1 whitespace-nowrap text-left text-sm lg:block">Search or jump to…</span>
-          <span className="hidden items-center gap-0.5 sm:flex"><Kbd>{mod}</Kbd><Kbd>K</Kbd></span>
-        </button>
+        {onSearch && (
+          <button type="button" onClick={onSearch} aria-label="Search and jump to pages"
+            className="flex size-10 items-center justify-center gap-2 rounded-lg text-soft transition-colors hover:bg-subtle sm:h-9 sm:w-48 sm:justify-start sm:border sm:border-line sm:bg-surface sm:px-3 sm:text-muted sm:shadow-card sm:hover:border-line-strong sm:hover:bg-surface lg:w-72">
+            <Search aria-hidden className="size-4 shrink-0" />
+            <span className="hidden min-w-0 flex-1 whitespace-nowrap text-left text-sm sm:block lg:hidden">Search…</span>
+            <span className="hidden min-w-0 flex-1 whitespace-nowrap text-left text-sm lg:block">Search or jump to…</span>
+            <span className="hidden items-center gap-0.5 sm:flex"><Kbd>{mod}</Kbd><Kbd>K</Kbd></span>
+          </button>
+        )}
         <Menu
           label="Your account"
           trigger={

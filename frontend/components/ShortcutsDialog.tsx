@@ -5,22 +5,25 @@ import { Dialog } from "@/components/Dialog";
 import { Kbd } from "@/components/ui";
 import { useModLabel } from "@/lib/keyboard";
 
-/** Every shortcut that works in the application. Only shortcuts that exist are listed here. */
-export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * Every shortcut that works in the application. Only shortcuts that exist are listed here.
+ * `palette` is false for roles without the command palette (students).
+ */
+export function ShortcutsDialog({ open, palette, onClose }: { open: boolean; palette: boolean; onClose: () => void }) {
   const mod = useModLabel();
   const sections: { title: string; rows: [ReactNode, string][] }[] = [
     {
       title: "Anywhere",
       rows: [
-        [<><Kbd>{mod}</Kbd><Kbd>K</Kbd></>, "Open the command palette"],
+        ...(palette ? [[<><Kbd>{mod}</Kbd><Kbd>K</Kbd></>, "Open the command palette"] as [ReactNode, string]] : []),
         [<Kbd key="q">?</Kbd>, "Show these shortcuts"],
         [<Kbd key="s">/</Kbd>, "Jump to the search field of the page"],
         [<Kbd key="b">[</Kbd>, "Collapse or expand the sidebar (large screens)"],
-        [<Kbd key="e">Esc</Kbd>, "Close a dialog, a menu or the palette"],
+        [<Kbd key="e">Esc</Kbd>, palette ? "Close a dialog, a menu or the palette" : "Close a dialog or a menu"],
       ],
     },
     {
-      title: "In the palette and in menus",
+      title: palette ? "In the palette and in menus" : "In menus",
       rows: [
         [<><Kbd>↑</Kbd><Kbd>↓</Kbd></>, "Move to the previous or next entry"],
         [<><Kbd>Home</Kbd><Kbd>End</Kbd></>, "First or last menu entry"],
