@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import AfterValidator
 
@@ -49,7 +49,9 @@ class SubmissionOut(ResponseModel):
     hackathon_id: uuid.UUID
     hackathon_title: str
     team_id: uuid.UUID
-    team_name: str
+    team_name: str  # judges get the anonymous code here (OD-30)
+    anonymous_code: str
+    identity_hidden: bool = False
     project_title: str
     project_description: str
     github_url: str | None
@@ -59,3 +61,36 @@ class SubmissionOut(ResponseModel):
     submitted_at: datetime | None
     results_released: bool
     files: list[FileOut]
+
+
+class RepositoryFileOut(ResponseModel):
+    id: uuid.UUID
+    path: str
+    size_bytes: int
+
+
+class RepositoryFileContent(RepositoryFileOut):
+    content: str
+
+
+class RepositorySnapshotOut(ResponseModel):
+    """Read-only repository snapshot at one fixed commit (OD-28). Internal: never for students."""
+
+    id: uuid.UUID
+    source_url: str | None
+    owner: str | None
+    name: str | None
+    default_branch: str | None
+    commit_sha: str | None
+    status: str
+    detail: str | None
+    files_total: int
+    files_read: int
+    bytes_read: int
+    truncated: bool
+    languages: dict[str, int]
+    demo_check: dict[str, Any] | None
+    is_demo_fixture: bool
+    captured_at: datetime
+    blocks_auto_finalization: bool
+    files: list[RepositoryFileOut]

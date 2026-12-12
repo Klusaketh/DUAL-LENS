@@ -27,7 +27,7 @@ from app.models.enums import HackathonStatus, UserRole
 from app.schemas.hackathons import HackathonCreate, HackathonUpdate, RubricIn
 from app.schemas.submissions import SubmissionCreate
 from app.security.passwords import hash_password
-from app.services import audit_service, hackathon_service, rubric_service, submission_service
+from app.services import audit_service, hackathon_service, repository_service, rubric_service, submission_service
 from app.utils.time import utc_now
 
 def demo_email() -> str:
@@ -99,7 +99,8 @@ def submit_project(db: Session, student: User, hackathon: Hackathon, project: De
     submission = submission_service.create_submission(
         db, student, hackathon,
         SubmissionCreate(
-            hackathon_id=hackathon.id, project_title=project.title, project_description=project.description
+            hackathon_id=hackathon.id, project_title=project.title, project_description=project.description,
+            github_url=project.github_url,
         ),
     )
     content = MAKERS[project.file_type](project.title, project.sections)
@@ -107,6 +108,8 @@ def submit_project(db: Session, student: User, hackathon: Hackathon, project: De
         db, student, submission.id, f"project_report.{project.file_type}", io.BytesIO(content)
     )
     submission_service.submit(db, student, submission)
+    if project.github_url:  # the API does this in the background; here it runs at once
+        repository_service.capture_for_submission(submission.id, student.id)
 
 
 def _exists(db: Session, title: str) -> bool:
@@ -147,6 +150,10 @@ def seed_demo(db: Session, users: dict[UserRole, User]) -> None:
     hackathon = create_hackathon(
         db, organizer, users[UserRole.EVALUATOR], DEMO_HACKATHON,
         "Build a working prototype that solves a real problem of a campus, a village or a region.",
+    )
+    # Blind evaluation (OD-30): this institution name is hidden from the AI models.
+    hackathon_service.update_hackathon(
+        db, organizer, hackathon, HackathonUpdate(blind_terms=["Dual Lens Institute of Technology"])
     )
     for number, project in enumerate(PROJECTS, start=1):
         student = users[UserRole.STUDENT]  # the demo student leads the first team

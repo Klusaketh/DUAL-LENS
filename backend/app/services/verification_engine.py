@@ -12,7 +12,7 @@ from uuid import UUID
 
 from app.models.enums import AIProvider, EvaluationStatus, VerificationDecision
 
-ENGINE_VERSION = "1.0.0"
+ENGINE_VERSION = "1.1.0"  # 1.1.0: unreadable repository link forces human review (OD-33)
 THRESHOLD = Decimal("5")
 CRITERION_FLAG_SHARE = Decimal("0.25")  # OD-09
 
@@ -42,6 +42,7 @@ class JobSnapshot:
     input_package_hash: str
     injection_suspected: bool = False
     interrupted: bool = False  # the server stopped during the job
+    repository_unreadable: bool = False  # a repository link was given, but its code was not read
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,8 @@ def verify(
         reasons.append("SUSPECTED_PROMPT_INJECTION")
     if job.interrupted:
         reasons.append("JOB_INTERRUPTED")
+    if job.repository_unreadable:
+        reasons.append("REPOSITORY_NOT_READABLE")
 
     # The safe answer is the default. Every condition must hold to leave it.
     decision = VerificationDecision.MANUAL_REVIEW_REQUIRED

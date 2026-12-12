@@ -13,12 +13,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.base import BaseEvaluator, ProviderResult
-from app.ai.factory import build_evaluators
+from app.ai.factory import build_advisory_evaluator, build_evaluators
 from app.ai.input_package import EvaluationInputPackage
 from app.config import get_settings
 from app.database.session import read_session, write_session
-from app.models import CriterionScore, Evaluation, EvaluationJob, EvidenceReference, Rubric
-from app.models.enums import AIProvider, EvaluationStatus, JobStatus, SubmissionStatus
+from app.models import CriterionScore, Evaluation, EvaluationJob, EvidenceReference, RepositorySnapshot, Rubric
+from app.models.enums import AIProvider, EvaluationStatus, JobStatus, SubmissionStatus, VerificationDecision
 from app.services import audit_service, output_validator
 from app.services.output_validator import ValidationOutcome
 from app.services.package_builder import build_package
@@ -59,12 +59,34 @@ async def run_job(job_id: uuid.UUID) -> None:
         with write_session() as db:
             job = db.get_one(EvaluationJob, job_id)
             transition(db, job.submission, SubmissionStatus.EVALUATING, SubmissionStatus.AWAITING_VERIFICATION)
-            verify_and_route(db, job)
+            decision = verify_and_route(db, job).decision
             db.commit()
     except Exception:
         # Nothing was finalized (the transaction was rolled back). A human takes over.
         logger.exception("Evaluation job %s stopped unexpectedly", job_id)
         close_interrupted_job(job_id)
+        return
+    if decision == VerificationDecision.MANUAL_REVIEW_REQUIRED:
+        await run_advisory(job_id, package)
+
+
+async def run_advisory(job_id: uuid.UUID, package: EvaluationInputPackage) -> None:
+    """Evaluator C (OD-34). Runs only AFTER the decision was stored, so it cannot change it.
+
+    Same frozen package as A and B, never their results. A failure here only means
+    the judge has no third opinion.
+    """
+    evaluator = build_advisory_evaluator(get_settings())
+    if evaluator is None:
+        return
+    try:
+        with write_session() as db:
+            evaluation_id = _create_evaluation(db, db.get_one(EvaluationJob, job_id), evaluator)
+            db.commit()
+    except Exception:
+        logger.exception("Could not start the advisory evaluation of job %s", job_id)
+        return
+    await _run_one(evaluator, package, evaluation_id, AIProvider.ADVISORY)
 
 
 def _begin(
@@ -75,7 +97,8 @@ def _begin(
         transition(db, job.submission, SubmissionStatus.AWAITING_EVALUATIONS, SubmissionStatus.EVALUATING)
         job.status = JobStatus.RUNNING
         job.started_at = utc_now()
-        package = build_package(db, job.submission, db.get_one(Rubric, job.rubric_id), job.id)
+        snapshot = db.get(RepositorySnapshot, job.repository_snapshot_id) if job.repository_snapshot_id else None
+        package = build_package(db, job.submission, db.get_one(Rubric, job.rubric_id), job.id, snapshot)
         if package.sha256() != job.input_package_hash:
             raise RuntimeError("The submission or rubric changed after the job was created")
         ids = [_create_evaluation(db, job, evaluator) for evaluator in (evaluator_a, evaluator_b)]
@@ -247,6 +270,14 @@ def close_interrupted_job(job_id: uuid.UUID) -> None:
 
 def recover_interrupted_jobs() -> None:
     """At server start, every unfinished job was left behind by the previous process."""
+    with write_session() as db:
+        # An advisory opinion runs after its job is completed, so it is closed on its own.
+        stuck = select(Evaluation).where(
+            Evaluation.provider == AIProvider.ADVISORY, Evaluation.status.in_(UNFINISHED)
+        )
+        for evaluation in db.scalars(stuck):
+            _mark_interrupted(db, evaluation)
+        db.commit()
     with read_session() as db:
         unfinished = select(EvaluationJob.id).where(
             EvaluationJob.status.in_([JobStatus.QUEUED, JobStatus.RUNNING])

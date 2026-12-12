@@ -24,10 +24,10 @@ class CriterionSpec:
 
 @dataclass(frozen=True)
 class SourceSegment:
-    segment_id: UUID  # database IDs, not sent to the models
-    file_id: UUID
+    segment_id: UUID | None  # database IDs, not sent to the models; None for repository files
+    file_id: UUID | None
     file_name: str
-    segment_type: str
+    segment_type: str  # page, slide, paragraph, notes, or code (repository file)
     number: int
     text: str
 

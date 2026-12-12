@@ -26,9 +26,14 @@ MIN_EXCERPT, MAX_EXCERPT = 20, 300
 _scripts: dict[str, dict[AIProvider, MockScript]] = dict(DEMO_SCRIPTS)
 
 
-def register_scripts(project_title: str, script_a: MockScript, script_b: MockScript) -> None:
+def register_scripts(
+    project_title: str, script_a: MockScript, script_b: MockScript, script_c: MockScript | None = None
+) -> None:
     """Used by the automated tests."""
-    _scripts[project_title] = {AIProvider.OPENAI: script_a, AIProvider.ANTHROPIC: script_b}
+    scripts = {AIProvider.OPENAI: script_a, AIProvider.ANTHROPIC: script_b}
+    if script_c is not None:
+        scripts[AIProvider.ADVISORY] = script_c
+    _scripts[project_title] = scripts
 
 
 async def mock_reply(

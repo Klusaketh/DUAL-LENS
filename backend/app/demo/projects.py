@@ -10,6 +10,7 @@ class DemoProject:
     description: str
     file_type: str  # pdf, docx or pptx
     sections: tuple[str, ...]
+    github_url: str | None = None  # built-in demo repositories, see app/demo/repositories.py
 
 
 PROJECTS: tuple[DemoProject, ...] = (
@@ -31,8 +32,10 @@ PROJECTS: tuple[DemoProject, ...] = (
             "Presentation: The report contains an architecture diagram, a wiring diagram and a short demo "
             "script that repeats the main alert scenario.",
             "Impact: During a two-week trial in five rooms, staff switched off unused equipment 31 times. "
-            "The hardware cost was about 900 rupees for each room.",
+            "The hardware cost was about 900 rupees for each room. Questions about the trial can be sent "
+            "to Team Watt Watchers through Demo Student.",
         ),
+        "https://github.com/dual-lens--demo/campus-energy-monitor",
     ),
     DemoProject(
         "Rural Telehealth Connect", "Village Vitals",
@@ -50,7 +53,8 @@ PROJECTS: tuple[DemoProject, ...] = (
             "Presentation: The document explains the network problem first and then follows one patient case "
             "from the symptom to the prescription.",
             "Impact: One health centre with four workers tested the app for ten days and sent 58 "
-            "consultations, of which 53 received an answer on the same day.",
+            "consultations, of which 53 received an answer on the same day. The pilot was supervised by the "
+            "Dual Lens Institute of Technology.",
         ),
     ),
     DemoProject(
@@ -90,6 +94,7 @@ PROJECTS: tuple[DemoProject, ...] = (
             "Impact: The exam office has approved a trial with 12 students in the next semester. The software "
             "runs on existing laboratory computers without extra cost.",
         ),
+        "https://github.com/dual-lens--demo/exam-reader",
     ),
     DemoProject(
         "Flood Alert Mesh Network", "River Radio",
@@ -109,6 +114,7 @@ PROJECTS: tuple[DemoProject, ...] = (
             "Impact: Two prototype nodes have run for three weeks on solar power. One node costs about 1800 "
             "rupees, which a village council can pay.",
         ),
+        "https://github.com/dual-lens--demo/flood-mesh-firmware",
     ),
     DemoProject(
         "Campus Lost and Found AI", "Finders",
@@ -128,5 +134,6 @@ PROJECTS: tuple[DemoProject, ...] = (
             "Impact: We entered 64 items from the paper register for a test, and 11 of them were matched with "
             "a student report.",
         ),
+        "https://github.com/dual-lens--demo/lost-and-found",
     ),
 )

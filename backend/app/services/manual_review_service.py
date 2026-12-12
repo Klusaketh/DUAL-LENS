@@ -38,6 +38,7 @@ def list_pending(db: Session, evaluator: User) -> list[PendingReviewOut]:
     return [
         PendingReviewOut(
             review_id=review.id,
+            anonymous_code=review.submission.anonymous_code,
             submission_id=review.submission_id,
             project_title=review.submission.project_title,
             hackathon_title=review.submission.hackathon.title,
