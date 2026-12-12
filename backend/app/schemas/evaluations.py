@@ -35,7 +35,7 @@ class HackathonJobsOut(ResponseModel):
 
 class EvaluationSummary(ResponseModel):
     id: uuid.UUID
-    slot: str  # "A" or "B"
+    slot: str  # "A", "B", or "C" for the advisory third opinion (OD-34)
     provider: AIProvider
     model_id: str
     status: EvaluationStatus
@@ -127,6 +127,7 @@ class VerificationOut(ResponseModel):
 
 
 class PendingReviewOut(ResponseModel):
+    anonymous_code: str
     review_id: uuid.UUID
     submission_id: uuid.UUID
     project_title: str
@@ -149,6 +150,9 @@ class ReviewOut(ResponseModel):
     rubric: RubricOut
     evaluation_a: EvaluationOut | None
     evaluation_b: EvaluationOut | None
+    # Advisory third opinion (OD-34): shown to the judge, never part of the decision.
+    evaluation_c: EvaluationOut | None = None
+    advisory_provider_name: str | None = None
     verification: VerificationOut | None
     injection_findings: list[dict[str, Any]]
     reviewer_name: str | None
@@ -184,6 +188,7 @@ class ReviewFinalizedOut(ResponseModel):
 class SubmissionRow(ResponseModel):
     submission_id: uuid.UUID
     team_name: str
+    anonymous_code: str
     project_title: str
     status: SubmissionStatus
     total_a: Score | None
@@ -234,6 +239,7 @@ class SubmissionReport(ResponseModel):
     rubric: RubricOut | None
     evaluation_a: EvaluationOut | None
     evaluation_b: EvaluationOut | None
+    evaluation_c: EvaluationOut | None = None
     verification: VerificationOut | None
     final_result: FinalResultOut | None
     final_criteria: list[FinalCriterionOut]
@@ -263,3 +269,32 @@ class ChainReportOut(ResponseModel):
     ok: bool
     records_checked: int
     first_broken_sequence_no: int | None
+
+
+# --- Similarity (OD-37): organizers and admins only, for investigation, not proof -------
+
+
+class SimilaritySide(ResponseModel):
+    submission_id: uuid.UUID
+    project_title: str
+    team_name: str
+    anonymous_code: str
+
+
+class SimilarityPair(ResponseModel):
+    submission_a: SimilaritySide
+    submission_b: SimilaritySide
+    document_similarity: float
+    document_level: str  # high, medium, low
+    code_similarity: float | None  # None when one of them has no repository snapshot
+    code_level: str  # high, medium, low, none
+    shared_passages: list[str]
+
+
+class SimilarityReport(ResponseModel):
+    hackathon_id: uuid.UUID
+    submissions_compared: int
+    repositories_compared: int
+    pairs: list[SimilarityPair]
+    method: str
+    notice: str

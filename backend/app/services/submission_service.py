@@ -3,7 +3,7 @@
 import uuid
 from typing import BinaryIO
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -49,12 +49,21 @@ def create_submission(db: Session, student: User, hackathon: Hackathon, data: Su
         raise InvalidStateError("Create or join a team for this hackathon first.")
     if db.scalar(select(Submission).where(Submission.team_id == membership.team_id)):
         raise ConflictError("Your team already has a submission for this hackathon.")
-    submission = Submission(id=uuid.uuid4(), team_id=membership.team_id, **data.model_dump())
+    submission = Submission(
+        id=uuid.uuid4(), team_id=membership.team_id,
+        anonymous_code=_next_anonymous_code(db, hackathon), **data.model_dump(),
+    )
     db.add(submission)
     db.flush()
     _audit(db, "SUBMISSION_CREATED", submission, student, project_title=submission.project_title)
     db.commit()
     return submission
+
+
+def _next_anonymous_code(db: Session, hackathon: Hackathon) -> str:
+    """DL-01, DL-02, ... in the order the teams started their submissions."""
+    count = db.scalar(select(func.count()).select_from(Submission).where(Submission.hackathon_id == hackathon.id))
+    return f"DL-{(count or 0) + 1:02d}"
 
 
 def update_submission(db: Session, student: User, submission: Submission, data: SubmissionFields) -> Submission:

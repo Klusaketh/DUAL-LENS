@@ -62,7 +62,7 @@ def evaluate_hackathon(
 @router.post("/submissions/{submission_id}/send-to-review")
 def send_to_review(submission_id: uuid.UUID, user: OrganizerUser, db: Db) -> SubmissionOut:
     submission = get_owned_submission(db, user, submission_id)
-    return submission_out(evaluation_service.send_to_review(db, user, submission))
+    return submission_out(evaluation_service.send_to_review(db, user, submission), user)
 
 
 @router.get("/submissions/{submission_id}/evaluations")

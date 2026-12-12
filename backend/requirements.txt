@@ -15,10 +15,12 @@ lxml==6.0.2  # used by python-docx and python-pptx
 python-pptx==1.0.2
 RapidFuzz==3.14.7
 
+# Public GitHub repositories and demo link checks (OD-28)
+httpx==0.29.0
+
 # AI providers (only called when AI_MODE=real)
 openai==3.63.0
 anthropic==2.17.0
 
 # Tests
 pytest==9.2.0
-httpx==0.29.0

@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Evaluation, FinalResult, Hackathon, ManualReview, Rubric, Submission
-from app.models.enums import EvaluationStatus, FinalSource, SubmissionStatus
+from app.models.enums import AIProvider, EvaluationStatus, FinalSource, SubmissionStatus
 from app.schemas.common import display_score
 from app.schemas.evaluations import FinalCriterionOut, HackathonReport, StudentReport, SubmissionRow
 from app.services.evaluation_views import evaluation_pair, latest_job, latest_verification
@@ -23,6 +23,7 @@ def _submission_row(db: Session, submission: Submission) -> SubmissionRow:
     return SubmissionRow(
         submission_id=submission.id,
         team_name=submission.team.name,
+        anonymous_code=submission.anonymous_code,
         project_title=submission.project_title,
         status=submission.status,
         total_a=verification.total_a if verification else None,
@@ -49,7 +50,11 @@ def hackathon_report(db: Session, hackathon: Hackathon) -> HackathonReport:
             select(func.count())
             .select_from(Evaluation)
             .join(Submission, Evaluation.submission_id == Submission.id)
-            .where(Submission.hackathon_id == hackathon.id, Evaluation.status == status)
+            .where(
+                Submission.hackathon_id == hackathon.id,
+                Evaluation.status == status,
+                Evaluation.provider != AIProvider.ADVISORY,  # the third opinion is not part of the decision
+            )
         )
         return db.scalar(query) or 0
 
