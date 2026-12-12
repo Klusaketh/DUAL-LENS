@@ -1,9 +1,9 @@
 // Turns API codes into readable text.
 
-/** Evaluator A is always OpenAI, evaluator B is always Anthropic Claude. */
-export const COMPANIES = { A: "OpenAI", B: "Anthropic Claude" } as const;
+/** Evaluator A is always OpenAI, evaluator B is always Anthropic Claude, C a third company (advisory). */
+export const COMPANIES = { A: "OpenAI", B: "Anthropic Claude", C: "Third company" } as const;
 
-const PROVIDERS: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic Claude" };
+const PROVIDERS: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic Claude", advisory: "Third company" };
 
 /** The provider that the server stored for an evaluation. */
 export function providerName(provider: string): string {
@@ -19,6 +19,10 @@ const STATUSES: Record<string, string> = {
   validation_failed: "Invalid output",
   extracted: "Text extracted",
   needs_ocr: "Needs OCR",
+  captured: "Code read",
+  not_found: "Not found or private",
+  unsupported_host: "Not on GitHub",
+  error_status: "Answered with an error",
 };
 
 /** Short names for status codes in badges. */
@@ -40,6 +44,7 @@ const REASONS: Record<string, string> = {
   SUSPECTED_PROMPT_INJECTION: "The document may contain instructions for the AI",
   JOB_INTERRUPTED: "The evaluation was interrupted",
   NO_AI_EVALUATION: "No AI evaluation exists for this submission",
+  REPOSITORY_NOT_READABLE: "A repository link was given, but its code could not be read",
 };
 
 const PROBLEMS: Record<string, string> = {

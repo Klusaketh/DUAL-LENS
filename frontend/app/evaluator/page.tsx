@@ -75,7 +75,7 @@ function QueueRow({ review }: { review: PendingReview }) {
     <tr>
       <td className="min-w-52">
         <Link className={linkStyle} href={`/reviews/${review.review_id}`}>{review.project_title}</Link>
-        <p className="text-xs text-muted">{review.hackathon_title}</p>
+        <p className="text-xs text-muted"><span className="font-mono">{review.anonymous_code}</span> · {review.hackathon_title}</p>
       </td>
       <td className="tabular-nums">{score(verification?.total_a)}</td>
       <td className="tabular-nums">{score(verification?.total_b)}</td>

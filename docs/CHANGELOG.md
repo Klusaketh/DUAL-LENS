@@ -4,6 +4,23 @@ All notable changes to Dual Lens (Team Deep Spark).
 
 ## [Unreleased]
 
+### Added — AI insights upgrade (2026-12-12)
+- Decisions: the team approved the recommendations of OD-28 … OD-40 and UX D-1 … D-5 (`ASSUMPTIONS_AND_OPEN_DECISIONS.md`, TD-25 … TD-29).
+- **Blind evaluation (OD-30):** member names, e-mails, roll numbers, the team name and institution names listed by the organizer are replaced with `[MEMBER_1]`, `[TEAM]`, `[INSTITUTION]` before any text reaches an AI model. Judges see an anonymous code (`DL-03`) instead of the team. New "Blind evaluation" card in the organizer's setup tab.
+- **Evaluator C, advisory third opinion (OD-34):** after a submission was sent to a human, a third company's model (any OpenAI-compatible endpoint, configured with `ADVISORY_*`) evaluates the same frozen package. Shown in teal next to A and B; it never finalizes, never changes the decision and is not counted in reports.
+- **Public GitHub repositories (OD-28):** read at one fixed commit right after submitting, in memory, with size and file limits; never cloned or run. The files go to both models as `repo/…` segments. The demo link gets one SSRF-safe reachability check. New "Repository and demo" card with the file list and a file viewer. `REPOSITORY_MODE=mock` uses built-in demo repositories.
+- **Repository red flag (OD-33 b):** a repository link whose code could not be read adds `REPOSITORY_NOT_READABLE`, so a human decides (verification engine 1.1.0).
+- **Similarity check (OD-37):** new "Similarity" tab for organizers and admins: document similarity (TF-IDF), code similarity (5-token sequences) and word-for-word passages, labelled "for investigation, not proof".
+- Demo data: four projects have repository links (one answers "not found"), one document names its team and member, one names an institution that is hidden from the AI.
+- 46 backend tests (327 in total). Screenshots 20–23.
+
+### Changed — AI insights upgrade
+- The system prompt explains placeholders and `repo/` files (the prompt version changes automatically).
+- `httpx` moved from the test packages to the runtime packages.
+
+### Not changed
+- Rule 10: uploaded or repository code is never executed (OD-35 a). The 5-mark rule, the mean of A and B and human review work as before.
+
 ### Changed — no search for students (2026-12-07)
 - Team decision: the student workspace has only "My hackathons" and "Settings", so the search bar and the command palette (`Ctrl K`) were only clutter there. Students no longer see the search bar, `Ctrl K` opens nothing, and the keyboard-shortcuts list leaves the palette out. Organizers, judges and admins keep both.
 - Files: `frontend/components/Shell.tsx`, `frontend/components/ShortcutsDialog.tsx`, `docs/UX_IMPLEMENTATION.md`.

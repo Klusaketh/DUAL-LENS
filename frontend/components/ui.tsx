@@ -228,9 +228,10 @@ const DOTS = { good: "bg-success", busy: "bg-brand", wait: "bg-warning", bad: "b
 
 const BADGE_TONES: Record<string, keyof typeof TONES> = {
   open: "good", approved: "good", valid: "good", extracted: "good", auto_finalized: "good", manually_finalized: "good",
-  completed: "good", released: "good", evaluating: "busy", running: "busy", queued: "busy", awaiting_verification: "busy",
+  completed: "good", released: "good", captured: "good", reachable: "good", evaluating: "busy", running: "busy", queued: "busy", awaiting_verification: "busy",
   manual_review_required: "wait", needs_ocr: "wait", empty: "wait", pending: "wait",
-  validation_failed: "bad", failed: "bad",
+  validation_failed: "bad", failed: "bad", not_found: "bad", unreachable: "bad", blocked: "bad", too_large: "wait",
+  invalid_url: "bad", error_status: "wait", unsupported_host: "wait",
 };
 
 export function Badge({ status, text }: { status: string; text?: string }) {
@@ -243,10 +244,10 @@ export function Badge({ status, text }: { status: string; text?: string }) {
   );
 }
 
-const SLOT_LOOKS = { A: "bg-eval-a-bg text-eval-a", B: "bg-eval-b-bg text-eval-b" };
+const SLOT_LOOKS = { A: "bg-eval-a-bg text-eval-a", B: "bg-eval-b-bg text-eval-b", C: "bg-eval-c-bg text-eval-c" };
 
-/** The A or B mark, so an evaluator is never shown by colour alone. */
-export function SlotMark({ slot, className = "size-6 text-xs" }: { slot: "A" | "B"; className?: string }) {
+/** The A, B or C mark, so an evaluator is never shown by colour alone. */
+export function SlotMark({ slot, className = "size-6 text-xs" }: { slot: "A" | "B" | "C"; className?: string }) {
   return (
     <span className={`inline-flex shrink-0 items-center justify-center rounded-md font-semibold ${SLOT_LOOKS[slot]} ${className}`}>
       {slot}

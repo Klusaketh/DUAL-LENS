@@ -5,7 +5,7 @@ import type { Hackathon, HackathonReport, ReportRow } from "@/types/api";
 import { meanScore, nextSteps, summarize } from "./overview.ts";
 
 const row = (changes: Partial<ReportRow>): ReportRow => ({
-  submission_id: "s", team_name: "t", project_title: "p", status: "auto_finalized", total_a: null, total_b: null,
+  submission_id: "s", team_name: "t", anonymous_code: "DL-01", project_title: "p", status: "auto_finalized", total_a: null, total_b: null,
   difference: null, decision: null, reasons: [], final_score: null, source: null, review_id: null, ...changes,
 });
 const report = (submissions: ReportRow[], changes: Partial<HackathonReport> = {}): HackathonReport => ({
@@ -15,7 +15,7 @@ const report = (submissions: ReportRow[], changes: Partial<HackathonReport> = {}
 });
 const hackathon = (changes: Partial<Hackathon> = {}): Hackathon => ({
   id: "h", title: "Demo", description: null, problem_statement: "", submission_deadline: "", status: "closed",
-  results_released_at: null, submissions_open: false, created_at: "",
+  results_released_at: null, submissions_open: false, blind_terms: [], created_at: "",
   active_rubric: { id: "r", version: 1, title: "Rubric", content_hash: "x" }, ...changes,
 });
 

@@ -9,7 +9,9 @@ import { Alert, Badge, Button, Card, Loading, PageHeader } from "@/components/ui
 import { AuditTable } from "@/dashboard/AuditTable";
 import { EvaluationSection } from "@/dashboard/EvaluationSection";
 import { EvaluatorSection } from "@/dashboard/EvaluatorSection";
+import { BlindTermsCard } from "@/dashboard/BlindTermsCard";
 import { RubricSection } from "@/dashboard/RubricSection";
+import { SimilaritySection } from "@/dashboard/SimilaritySection";
 import { api } from "@/lib/api";
 import { RequireRole } from "@/lib/auth";
 import { dateTime } from "@/lib/format";
@@ -78,10 +80,14 @@ function ManageHackathon() {
                 <Card title="Problem statement" description="Both AI evaluators read this text.">
                   <p className="whitespace-pre-wrap text-sm leading-relaxed text-soft">{hackathon.problem_statement}</p>
                 </Card>
-                <EvaluatorSection hackathonId={hackathon.id} />
+                <div className="space-y-6">
+                  <EvaluatorSection hackathonId={hackathon.id} />
+                  <BlindTermsCard hackathon={hackathon} onChange={reload} />
+                </div>
               </div>
             ),
           },
+          { key: "similarity", text: "Similarity", content: <SimilaritySection hackathonId={hackathon.id} /> },
           { key: "audit", text: "Audit log", content: <AuditTable hackathonId={hackathon.id} /> },
         ]}
       />
