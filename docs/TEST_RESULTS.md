@@ -2,6 +2,24 @@
 
 This file contains only tests that were really run.
 
+## 0. Upgrade of 2026-12-12 (blind evaluation, Evaluator C, repositories, similarity)
+
+| Item | Value |
+|---|---|
+| Date | 2026-12-12 |
+| Command | `python -m pytest -q` in `backend/`, `npm test` and `npm run typecheck` in `frontend/` |
+| Environment | Linux, Python 3.13.18, Node 22, SQLite, mocked AI providers, fake GitHub and fake DNS |
+| Backend result | **327 passed** (281 before, 46 new) |
+| Frontend result | 26 unit tests passed, type check clean |
+
+| File | Passed | What it covers |
+|---|---|---|
+| `test_blind_and_advisory.py` | 15 | Redaction of names, e-mails, roll numbers, team and institutions (also across line breaks); both models get the same redacted text and the quotes still verify; judges see `DL-xx`; Evaluator C runs only after a human decision was stored, changes nothing, can fail safely, can be switched off, must be a third company, gets only the frozen package, is closed after a restart |
+| `test_repository_and_similarity.py` | 31 | GitHub link parsing; archive limits (vendored, binary, lock and oversized files, symbolic links); one fixed commit; 404, private, rate limit, broken archive, foreign redirect and timeout become a status; demo links to localhost, private networks and the cloud metadata address are never requested, also not after a redirect; snapshot is read after submitting and given to both models; unreadable repository sends agreeing scores to a human; organizer can read again only before evaluation; similarity finds copied text and code and is hidden from judges and students |
+| `test_audit_and_seed.py` | 5 (changed) | The audit list now contains Evaluator C's `EVALUATION_COMPLETED` after the decision; the demo project "Flood Alert Mesh Network" now also has `REPOSITORY_NOT_READABLE` |
+
+Checked in Chromium (Playwright) against the dev server and the backend with fresh demo data (screenshots 20–23 in `docs/screenshots/`): the review page shows "Blind review", "Anonymous team DL-03", Evaluator C (81.5, advisory note) and the repository card; the Flood Alert review shows the repository red flag; the organizer sees the similarity tab (Energy Monitor and Lost and Found: code 55 %, high, from a shared helper file) and the blind-evaluation card. Real GitHub, a real demo link and a real third AI provider were **not** tested: no network access to them and no keys.
+
 ## 1. Automated backend tests
 
 | Item | Value |

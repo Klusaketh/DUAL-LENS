@@ -359,6 +359,10 @@ The exact, always current schema is shown at `http://localhost:8000/docs` while 
 | PATCH | /submissions/{id} | team member | Change a draft |
 | POST | /submissions/{id}/reopen | team member | Submitted back to draft, until the deadline (OD-17) |
 | GET | /submissions/{id}/files/{file_id}/download | who may see the submission | Download as attachment |
+| GET | /submissions/{id}/repository | owner, assigned evaluator, admin | Repository snapshot (frozen commit, file list, demo link check) or `null` (OD-28) |
+| GET | /submissions/{id}/repository/files/{file_id} | owner, assigned evaluator, admin | Text of one repository file |
+| POST | /submissions/{id}/repository/capture | owner | Read the repository again (202), only while the submission waits for evaluation |
+| GET | /reports/hackathons/{id}/similarity | owner, admin | Similarity report (OD-37). Judges and students get 403 |
 
 **Differences**
 
@@ -369,3 +373,7 @@ The exact, always current schema is shown at `http://localhost:8000/docs` while 
 - The page cursor is an encoded position. `GET /reviews/pending` returns the whole queue without paging.
 - `PATCH /rubrics/{id}` expects the complete rubric, not single fields.
 - Requests larger than 16 MB are refused with 413 before the body is read.
+- Blind evaluation (OD-30): submissions carry `anonymous_code` (`DL-01` …) and `identity_hidden`. For evaluators `team_name` contains the anonymous code. `POST/PATCH /hackathons` accept `blind_terms` (institution names hidden from the AI).
+- `POST /submissions/{id}/submit` starts reading the repository and checking the demo link in the background.
+- `GET /reviews/{id}` and `GET /reports/submissions/{id}` also return `evaluation_c`, the advisory third opinion (slot `C`, provider `advisory`), and the review returns `advisory_provider_name`. `GET /submissions/{id}/evaluations` lists C after A and B.
+- New verification reason `REPOSITORY_NOT_READABLE` (engine 1.1.0).

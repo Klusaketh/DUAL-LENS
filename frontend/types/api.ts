@@ -41,6 +41,8 @@ export interface Hackathon {
   results_released_at: string | null;
   submissions_open: boolean;
   active_rubric: { id: string; version: number; title: string; content_hash: string } | null;
+  /** Institution names hidden from the AI models (blind evaluation). */
+  blind_terms: string[];
   created_at: string;
 }
 
@@ -98,7 +100,10 @@ export interface Submission {
   hackathon_id: string;
   hackathon_title: string;
   team_id: string;
+  /** Judges get the anonymous code here instead of the team name. */
   team_name: string;
+  anonymous_code: string;
+  identity_hidden: boolean;
   project_title: string;
   project_description: string;
   github_url: string | null;
@@ -131,8 +136,9 @@ export interface CriterionScore {
 
 export interface Evaluation {
   id: string;
-  slot: "A" | "B";
-  provider: "openai" | "anthropic";
+  /** C is the advisory third opinion: it is never part of the decision. */
+  slot: "A" | "B" | "C";
+  provider: "openai" | "anthropic" | "advisory";
   model_id: string;
   status: "pending" | "running" | "valid" | "validation_failed" | "failed";
   calculated_total: string | null;
@@ -194,6 +200,7 @@ export interface Verification {
 
 export interface PendingReview {
   review_id: string;
+  anonymous_code: string;
   submission_id: string;
   project_title: string;
   hackathon_title: string;
@@ -216,6 +223,8 @@ export interface Review {
   rubric: Rubric;
   evaluation_a: Evaluation | null;
   evaluation_b: Evaluation | null;
+  evaluation_c: Evaluation | null;
+  advisory_provider_name: string | null;
   verification: Verification | null;
   injection_findings: InjectionFinding[];
   reviewer_name: string | null;
@@ -228,6 +237,7 @@ export interface Review {
 export interface ReportRow {
   submission_id: string;
   team_name: string;
+  anonymous_code: string;
   project_title: string;
   status: SubmissionStatus;
   total_a: string | null;
@@ -268,6 +278,7 @@ export interface SubmissionReport {
   rubric: Rubric | null;
   evaluation_a: Evaluation | null;
   evaluation_b: Evaluation | null;
+  evaluation_c: Evaluation | null;
   verification: Verification | null;
   final_result: FinalResult | null;
   final_criteria: FinalCriterion[];
@@ -301,4 +312,66 @@ export interface ChainReport {
   ok: boolean;
   records_checked: number;
   first_broken_sequence_no: number | null;
+}
+
+export interface RepositoryFile {
+  id: string;
+  path: string;
+  size_bytes: number;
+}
+
+export interface LinkCheck {
+  url: string;
+  status: "reachable" | "error_status" | "unreachable" | "blocked" | "skipped";
+  http_status: number | null;
+  detail: string;
+  checked_at: string;
+}
+
+/** Text files of a public GitHub repository at one fixed commit. Code is never run. */
+export interface RepositorySnapshot {
+  id: string;
+  source_url: string | null;
+  owner: string | null;
+  name: string | null;
+  default_branch: string | null;
+  commit_sha: string | null;
+  status: "captured" | "not_found" | "unreachable" | "invalid_url" | "unsupported_host" | "too_large" | "failed" | "skipped";
+  detail: string | null;
+  files_total: number;
+  files_read: number;
+  bytes_read: number;
+  truncated: boolean;
+  languages: Record<string, number>;
+  demo_check: LinkCheck | null;
+  is_demo_fixture: boolean;
+  captured_at: string;
+  blocks_auto_finalization: boolean;
+  files: RepositoryFile[];
+}
+
+export interface SimilaritySide {
+  submission_id: string;
+  project_title: string;
+  team_name: string;
+  anonymous_code: string;
+}
+
+export interface SimilarityPair {
+  submission_a: SimilaritySide;
+  submission_b: SimilaritySide;
+  document_similarity: number;
+  document_level: "high" | "medium" | "low";
+  code_similarity: number | null;
+  code_level: "high" | "medium" | "low" | "none";
+  shared_passages: string[];
+}
+
+export interface SimilarityReport {
+  hackathon_id: string;
+  submissions_compared: number;
+  repositories_compared: number;
+  pairs: SimilarityPair[];
+  method: string;
+  notice: string;
 }

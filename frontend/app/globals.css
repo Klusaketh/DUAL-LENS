@@ -39,6 +39,9 @@
   --color-eval-a-bg: #ebf0fd;
   --color-eval-b: #7765b8;
   --color-eval-b-bg: #efecf7;
+  /* Evaluator C, the advisory third opinion: a quiet teal, never mistaken for A or B. */
+  --color-eval-c: #2a7672;
+  --color-eval-c-bg: #e4f1ef;
 
   --shadow-card: 0 1px 2px rgb(23 25 29 / 0.03);
   --shadow-raised: 0 1px 2px rgb(16 24 40 / 0.04), 0 4px 12px rgb(16 24 40 / 0.05);

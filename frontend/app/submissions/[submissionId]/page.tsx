@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { RequireRole, useAuth } from "@/lib/auth";
 import { dateTime } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
+import { RepositoryPanel } from "@/submissions/RepositoryPanel";
 import { ProjectText, SubmissionDocuments } from "@/submissions/SubmissionDocuments";
 import type { SubmissionReport } from "@/types/api";
 
@@ -41,7 +42,7 @@ function Comparison() {
       ? <ErrorState failure={failure} onRetry={reload} back={{ href: "/submissions", text: "All submissions" }} />
       : <Loading lines={6} />;
   }
-  const { submission, rubric, evaluation_a, evaluation_b, verification } = report;
+  const { submission, rubric, evaluation_a, evaluation_b, evaluation_c, verification } = report;
   const evaluated = (evaluation_a ?? evaluation_b) !== null;
 
   /** The same key is used again when the request is repeated after an error. */
@@ -62,7 +63,7 @@ function Comparison() {
       <PageHeader
         breadcrumbs={breadcrumbs}
         title={submission.project_title}
-        description={`${submission.team_name} · ${submission.hackathon_title}${submission.submitted_at ? ` · Submitted ${dateTime(submission.submitted_at)}` : ""}`}
+        description={`${submission.identity_hidden ? `Anonymous team ${submission.anonymous_code}` : submission.team_name} · ${submission.hackathon_title}${submission.submitted_at ? ` · Submitted ${dateTime(submission.submitted_at)}` : ""}`}
         actions={
           <>
             <Badge status={submission.status} />
@@ -86,10 +87,12 @@ function Comparison() {
             <CriteriaComparison rubric={rubric} submission={submission} evaluationA={evaluation_a}
               evaluationB={evaluation_b} verification={verification} />
           )}
+          {evaluation_c && <EvaluatorPanel slot="C" evaluation={evaluation_c} />}
           <Card title="Submission" description="What the team handed in. Both evaluators read the text of these documents.">
             <ProjectText submission={submission} />
             <div className="mt-5"><SubmissionDocuments submission={submission} /></div>
           </Card>
+          <RepositoryPanel submission={submission} />
         </div>
         <div className="space-y-6">
           {report.final_result && (

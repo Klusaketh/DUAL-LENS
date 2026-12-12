@@ -4,7 +4,7 @@
 |---|---|
 | Date | 2026-12-05 |
 | Scope | The 20 SaaS UX patterns requested for the existing application (no separate demo) |
-| Status | **Phase 1 done.** Phases 2–4 wait for team approval and for decisions D-1 to D-5 |
+| Status | **Phase 1 done.** D-1 to D-5: recommendations approved by the team (2026-12-12). Phases 2–4 not built yet |
 
 A pattern counts as done only when it works in the running application and was checked. A visible button alone does not count.
 
@@ -86,7 +86,7 @@ Each phase ends with tests, updated documents and a request for approval (PROJEC
 
 ---
 
-## 4. Decisions the team must take
+## 4. Decisions (recommendations approved by the team on 2026-12-12)
 
 | ID | Question | Options | Recommendation |
 |---|---|---|---|

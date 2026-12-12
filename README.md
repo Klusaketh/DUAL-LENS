@@ -7,7 +7,14 @@ Dual Lens is an AI-assisted platform for evaluating hackathon submissions. Two d
 - both valid **and** totals within **5 marks** (5 included) → finalized automatically (proposed: mean of the two)
 - anything else (difference above 5, invalid, missing or failed output) → a human evaluator decides and must justify the decision
 
-Every model result, verification decision and human action is kept in an audit trail. Dual Lens supports human judgement; it does not replace it, and two agreeing AI models are not proof that a score is correct.
+Every model result, verification decision and human action is kept in an audit trail.
+
+New in the upgrade of 2026-12-12:
+
+- **Blind evaluation:** names, e-mails, roll numbers, team and institution names are hidden from the AI; judges see codes such as `DL-03`.
+- **Evaluator C:** an advisory third opinion from a third company for submissions that go to a human. It never decides.
+- **GitHub repositories:** public repositories are read at one fixed commit (never run) and given to both evaluators; a link whose code cannot be read sends the submission to a human.
+- **Similarity check:** similar documents and code inside one hackathon, for organizers only, never proof. Dual Lens supports human judgement; it does not replace it, and two agreeing AI models are not proof that a score is correct.
 
 ## Team — Deep Spark
 
@@ -24,7 +31,7 @@ Individual role allocation: **to be confirmed by the team.**
 
 ## Project status
 
-A **working prototype** runs on one laptop: backend, frontend, demo data and 281 passing backend tests ([results](docs/TEST_RESULTS.md)). It uses SQLite, a simple login and, by default, scripted AI answers (mock mode). Supabase, deployment and evaluations with real AI models are still to do. [docs/PROTOTYPE_NOTES.md](docs/PROTOTYPE_NOTES.md) lists every simplification and its upgrade.
+A **working prototype** runs on one laptop: backend, frontend, demo data and 327 passing backend tests ([results](docs/TEST_RESULTS.md)). It uses SQLite, a simple login and, by default, scripted AI answers (mock mode). Supabase, deployment and evaluations with real AI models are still to do. [docs/PROTOTYPE_NOTES.md](docs/PROTOTYPE_NOTES.md) lists every simplification and its upgrade.
 
 ## Run the prototype (Windows PowerShell)
 
@@ -82,6 +89,8 @@ Every browser tab has its own login, so all four roles can be open at the same t
 4. **Student:** open the project and see the released result.
 5. **Admin:** click **Check the chain** to prove that the audit log is unchanged.
 
+New features in the demo: the evaluator's review of "Crop Disease Scanner" shows **Blind review**, the anonymous team **DL-03** and **Evaluator C** (81.5, advisory). "Flood Alert Mesh Network" shows the repository red flag. The organizer's hackathon page has a **Similarity** tab (Energy Monitor and Lost and Found share a helper file) and a **Blind evaluation** card under "Problem and evaluators".
+
 To show the student side from the start, use the open hackathon "Campus Innovation Sprint".
 
 ### Run the tests
@@ -106,6 +115,8 @@ JWT_SECRET=...            (at least 32 random characters)
 CORS_ORIGINS=http://localhost:3100
 ```
 
+Optional: `ADVISORY_BASE_URL`, `ADVISORY_API_KEY`, `ADVISORY_MODEL_ID` and `ADVISORY_PROVIDER_NAME` for Evaluator C (an OpenAI-compatible endpoint of a third company), and `REPOSITORY_MODE=real` (plus an optional `GITHUB_TOKEN`) to read real GitHub repositories. See `backend/.env.example`.
+
 Write each setting on its own line. The models must support structured output (JSON schema). 3. Restart the backend. The yellow mock banner disappears. 4. Start with one or two of your own submissions and check the results. Each evaluation makes one request to each provider, plus up to 2 retries after a timeout or a provider error.
 
 ## Technology
@@ -124,13 +135,13 @@ Write each setting on its own line. The models must support structured output (J
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | [docs/PROJECT_RULES.md](docs/PROJECT_RULES.md)                                   | The ten rules that must never break, the mandatory tests and how each phase is done                      |
 | [docs/AUDIT_AND_IMPLEMENTATION_PLAN.md](docs/AUDIT_AND_IMPLEMENTATION_PLAN.md)   | Audit of the prototype against the master prompt, and the plan for phases 2–9                            |
-| [docs/ASSUMPTIONS_AND_OPEN_DECISIONS.md](docs/ASSUMPTIONS_AND_OPEN_DECISIONS.md) | Assumptions, the 25 approved design decisions and the open decisions OD-26 … OD-40                      |
+| [docs/ASSUMPTIONS_AND_OPEN_DECISIONS.md](docs/ASSUMPTIONS_AND_OPEN_DECISIONS.md) | Assumptions and all design decisions OD-01 … OD-43 with their status                                     |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)                                     | Functional and non-functional requirements, user stories, acceptance criteria, exclusions                |
 | [docs/HLD.md](docs/HLD.md)                                                       | High-level design with context, component, data-flow, workflow, deployment and use-case diagrams         |
 | [docs/LLD.md](docs/LLD.md)                                                       | Initial low-level design: modules, algorithms, state machine, class and sequence diagrams, planned tests |
 | [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md)                               | Tables, constraints, ER diagram, RLS summary, planned migrations                                         |
 | [docs/API_SPECIFICATION.md](docs/API_SPECIFICATION.md)                           | REST endpoints, roles, schemas, errors, examples                                                         |
-| [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md)                       | Architecture decision records (TD-01 … TD-20)                                                            |
+| [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md)                       | Architecture decision records (TD-01 … TD-29)                                                            |
 | [docs/PROTOTYPE_NOTES.md](docs/PROTOTYPE_NOTES.md)                               | How the prototype works, what is simplified, how to upgrade                                              |
 | [docs/UX_IMPLEMENTATION.md](docs/UX_IMPLEMENTATION.md)                           | UX upgrade: audit, status of the 20 UX patterns, phase plan, open decisions D-1 … D-5                    |
 | [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)                                     | Real test output, and what was not tested                                                                |
@@ -144,9 +155,9 @@ Later phases will add: SECURITY_DESIGN, AI_EVALUATION_METHODOLOGY, TEST_PLAN, DE
 DUAL LENS/
 ├── backend/
 │   ├── app/
-│   │   ├── ai/          the two AI evaluators, prompts, mock mode
+│   │   ├── ai/          AI evaluators A, B and advisory C, prompts, mock mode
 │   │   ├── api/v1/      HTTP endpoints
-│   │   ├── services/    document processing, validation, verification, review, audit
+│   │   ├── services/    documents, redaction, repositories, validation, verification, similarity, review, audit
 │   │   ├── models/      database tables
 │   │   ├── security/    login, roles, ownership checks
 │   │   └── seed.py      demo data

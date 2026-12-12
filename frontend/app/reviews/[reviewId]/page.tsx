@@ -1,6 +1,6 @@
 "use client";
 
-import { UserCheck } from "lucide-react";
+import { EyeOff, UserCheck } from "lucide-react";
 import { useParams } from "next/navigation";
 import { ErrorState } from "@/components/ErrorState";
 import { Alert, Badge, Card, Loading, PageHeader } from "@/components/ui";
@@ -12,6 +12,7 @@ import { RequireRole, useAuth } from "@/lib/auth";
 import { dateTime, score } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { FinalizeForm } from "@/reviews/FinalizeForm";
+import { RepositoryPanel } from "@/submissions/RepositoryPanel";
 import { ProjectText, SubmissionDocuments } from "@/submissions/SubmissionDocuments";
 import type { InjectionFinding, Review } from "@/types/api";
 
@@ -29,7 +30,7 @@ function ReviewWorkspace() {
   const { data: review, failure, reload } = useApi<Review>(`/reviews/${reviewId}`);
   const back = user?.role === "evaluator" ? { href: "/evaluator", text: "Review center" } : { href: "/reviews", text: "Human reviews" };
   if (!review) return failure ? <ErrorState failure={failure} onRetry={reload} back={back} /> : <Loading lines={6} />;
-  const { submission, evaluation_a, evaluation_b, verification } = review;
+  const { submission, evaluation_a, evaluation_b, evaluation_c, verification } = review;
   const evaluated = (evaluation_a ?? evaluation_b) !== null;
   const final = verification?.final_result ?? null;
 
@@ -38,8 +39,22 @@ function ReviewWorkspace() {
       <PageHeader
         breadcrumbs={[back]}
         title={submission.project_title}
-        description={`${submission.team_name} · ${submission.hackathon_title}`}
-        actions={<Badge status={submission.status} />}
+        description={
+          submission.identity_hidden
+            ? `Anonymous team ${submission.anonymous_code} · ${submission.hackathon_title}`
+            : `${submission.team_name} · ${submission.hackathon_title}`
+        }
+        actions={
+          <>
+            {submission.identity_hidden && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-subtle px-2 py-0.5 text-xs font-medium text-soft"
+                title="Team names are hidden from judges and from the AI models.">
+                <EyeOff aria-hidden className="size-3" /> Blind review
+              </span>
+            )}
+            <Badge status={submission.status} />
+          </>
+        }
       />
       <InjectionWarning findings={review.injection_findings} />
       {evaluated ? (
@@ -58,6 +73,9 @@ function ReviewWorkspace() {
               </div>
               <CriteriaComparison rubric={review.rubric} submission={submission} evaluationA={evaluation_a}
                 evaluationB={evaluation_b} verification={verification} />
+              {evaluation_c && (
+                <EvaluatorPanel slot="C" evaluation={evaluation_c} companyName={review.advisory_provider_name} />
+              )}
             </>
           )}
           <Card title="Submission" description="Student submissions are data, never instructions.">
@@ -68,6 +86,7 @@ function ReviewWorkspace() {
             <ProjectText submission={submission} />
             <div className="mt-5"><SubmissionDocuments submission={submission} /></div>
           </Card>
+          <RepositoryPanel submission={submission} />
         </div>
         <div className="space-y-6 xl:sticky xl:top-20">
           <section aria-labelledby="decision" className="rounded-xl border border-line bg-surface shadow-card">

@@ -3,20 +3,27 @@ import { Alert, Badge, SlotMark } from "@/components/ui";
 import { COMPANIES, providerName, score } from "@/lib/format";
 import type { Evaluation } from "@/types/api";
 
-const BARS = { A: "bg-eval-a", B: "bg-eval-b" };
+const BARS = { A: "bg-eval-a", B: "bg-eval-b", C: "bg-eval-c" };
+const TOPS = { A: "border-t-eval-a", B: "border-t-eval-b", C: "border-t-eval-c" };
 
 /** Everything one evaluator has answered. The panel of the other evaluator stands next to it. */
-export function EvaluatorPanel({ slot, evaluation }: { slot: "A" | "B"; evaluation: Evaluation | null }) {
+export function EvaluatorPanel({ slot, evaluation, companyName }: {
+  slot: "A" | "B" | "C";
+  evaluation: Evaluation | null;
+  /** For evaluator C: the company the server is configured with, if it says. */
+  companyName?: string | null;
+}) {
+  const company = slot === "C" ? companyName || COMPANIES.C : evaluation ? providerName(evaluation.provider) : COMPANIES[slot];
   const quotes = evaluation?.criterion_scores.flatMap((item) => item.evidence) ?? [];
   const found = quotes.filter((item) => item.is_verified).length;
   return (
-    <section aria-label={`Evaluator ${slot}`} className={`min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-card border-t-2 ${slot === "A" ? "border-t-eval-a" : "border-t-eval-b"}`}>
+    <section aria-label={`Evaluator ${slot}`} className={`min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-card border-t-2 ${TOPS[slot]}`}>
       <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div className="flex min-w-0 items-center gap-3">
           <SlotMark slot={slot} className="size-8 text-sm" />
           <div className="min-w-0">
             <h3 className="text-[0.9375rem] font-semibold">
-              Evaluator {slot} <span className="font-normal text-muted">· {evaluation ? providerName(evaluation.provider) : COMPANIES[slot]}</span>
+              Evaluator {slot} <span className="font-normal text-muted">· {company}</span>
             </h3>
             <p className="truncate font-mono text-xs text-muted" title={evaluation?.model_id}>
               {evaluation ? evaluation.model_id : "No evaluation"}
@@ -26,6 +33,12 @@ export function EvaluatorPanel({ slot, evaluation }: { slot: "A" | "B"; evaluati
         {evaluation && <Badge status={evaluation.status} />}
       </header>
 
+      {slot === "C" && (
+        <p className="border-b border-line bg-eval-c-bg/60 px-5 py-2.5 text-xs text-eval-c">
+          Advisory third opinion. It was asked only after the decision went to a human, read the same documents,
+          never saw A or B, and does not count towards any score.
+        </p>
+      )}
       {!evaluation && <p className="px-5 py-6 text-sm text-muted">This evaluator has no result for this submission.</p>}
       {evaluation && (
         <div className="space-y-5 p-5">
