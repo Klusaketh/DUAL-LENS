@@ -3,12 +3,27 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any
 
-from pydantic import Field, StringConstraints, field_validator, model_validator
+from pydantic import AfterValidator, Field, StringConstraints, field_validator, model_validator
 
 from app.models.enums import HackathonStatus, RubricStatus
 from app.schemas.common import RequestModel, ResponseModel, Score, UtcInput, text_field
 from app.schemas.users import PersonOut
 from app.utils.time import utc_now
+
+
+def _clean_terms(values: list[str]) -> list[str]:
+    cleaned = []
+    for value in values:
+        value = " ".join(value.split())
+        if len(value) >= 3 and value.casefold() not in {item.casefold() for item in cleaned}:
+            cleaned.append(value)
+    return cleaned
+
+
+# Institution names hidden from the AI (OD-30). Very short terms would hide normal words.
+BlindTerms = Annotated[
+    list[Annotated[str, StringConstraints(max_length=200)]], Field(max_length=30), AfterValidator(_clean_terms)
+]
 
 
 def _must_be_future(value: datetime | None) -> datetime | None:
@@ -22,6 +37,7 @@ class HackathonCreate(RequestModel):
     description: Annotated[str, text_field(0, 5000)] = ""
     problem_statement: Annotated[str, text_field(1, 20000)]
     submission_deadline: UtcInput
+    blind_terms: BlindTerms = []
 
     check_deadline = field_validator("submission_deadline")(_must_be_future)
 
@@ -34,6 +50,7 @@ class HackathonUpdate(RequestModel):
     problem_statement: Annotated[str, text_field(1, 20000)] | None = None
     submission_deadline: UtcInput | None = None
     status: HackathonStatus | None = None
+    blind_terms: BlindTerms | None = None
 
     check_deadline = field_validator("submission_deadline")(_must_be_future)
 
@@ -54,6 +71,7 @@ class HackathonOut(ResponseModel):
     status: HackathonStatus
     results_released_at: datetime | None
     submissions_open: bool
+    blind_terms: list[str] = []
     active_rubric: ActiveRubricOut | None = None
     created_at: datetime
 

@@ -16,7 +16,7 @@ from app.schemas.evaluations import (
     VerificationOut,
 )
 
-SLOTS = {AIProvider.OPENAI: "A", AIProvider.ANTHROPIC: "B"}
+SLOTS = {AIProvider.OPENAI: "A", AIProvider.ANTHROPIC: "B", AIProvider.ADVISORY: "C"}
 
 
 def latest_job(db: Session, submission: Submission) -> EvaluationJob | None:
@@ -44,6 +44,13 @@ def evaluation_pair(job: EvaluationJob | None) -> tuple[Evaluation | None, Evalu
     return by_slot.get("A"), by_slot.get("B")
 
 
+def advisory_evaluation(job: EvaluationJob | None) -> Evaluation | None:
+    """Evaluator C, the advisory third opinion (OD-34). Never part of the decision."""
+    if job is None:
+        return None
+    return next((item for item in job.evaluations if item.provider == AIProvider.ADVISORY), None)
+
+
 def _summary_fields(evaluation: Evaluation) -> dict:
     return {
         "id": evaluation.id,
@@ -66,7 +73,9 @@ def job_out(job: EvaluationJob) -> JobOut:
         injection_findings=job.injection_findings,
         started_at=job.started_at,
         completed_at=job.completed_at,
-        evaluations=[EvaluationSummary(**_summary_fields(e)) for e in evaluation_pair(job) if e],
+        evaluations=[
+            EvaluationSummary(**_summary_fields(e)) for e in (*evaluation_pair(job), advisory_evaluation(job)) if e
+        ],
     )
 
 

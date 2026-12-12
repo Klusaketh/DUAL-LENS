@@ -45,6 +45,7 @@ def hackathon_out(db: Session, hackathon: Hackathon) -> HackathonOut:
         status=hackathon.status,
         results_released_at=hackathon.results_released_at,
         submissions_open=hackathon_service.submissions_open(hackathon),
+        blind_terms=list(hackathon.blind_terms or []),
         active_rubric=ActiveRubricOut.model_validate(rubric) if rubric else None,
         created_at=hackathon.created_at,
     )

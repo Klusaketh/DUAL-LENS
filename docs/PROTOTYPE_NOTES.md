@@ -41,6 +41,9 @@ FastAPI backend (port 8000) ---- SQLite file + private upload folder
 | Temperature | Not sent to Claude, optional for OpenAI | Two runs can give different scores | None: current models reject the parameter |
 | Monitoring | Server log only | Errors can be missed | Error tracking and alerts |
 | Audit log | Hash chain in the same database | Someone with full database access could remove the newest rows | Store the latest hash regularly in a second place |
+| Repositories | Mock mode by default: only built-in demo repositories, other links are "skipped" | Real GitHub reading was tested only against a fake server | Set `REPOSITORY_MODE=real` and a `GITHUB_TOKEN`; watch the rate limit (3 requests per repository) |
+| Demo link check | DNS is checked before each request | DNS rebinding could still reach an internal address | Run the check from an isolated network or through an egress proxy |
+| Evaluator C | Mock answers; the real adapter was not called | Costs one more request per human review | Choose the third company and model, set the `ADVISORY_*` values |
 | PDF library | PyMuPDF has an AGPL or commercial licence | Matters if the product is sold or kept closed | Check the licence, or change to another PDF library |
 
 ## 3. Known limits of the evaluation

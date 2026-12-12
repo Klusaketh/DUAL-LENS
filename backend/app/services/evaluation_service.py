@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.models import EvaluationJob, Hackathon, ManualReview, Rubric, Submission, User
 from app.models.enums import HackathonStatus, JobStatus, RubricStatus, SubmissionStatus
-from app.services import audit_service
+from app.services import audit_service, repository_service
 from app.services.hackathon_service import submissions_open
 from app.services.package_builder import build_package, find_injection
 from app.services.state_machine import transition
@@ -48,7 +48,8 @@ def _create_job(
     )
     submission.rubric_id = rubric.id  # from now on this version is fixed for the submission
     job_id = uuid.uuid4()
-    package = build_package(db, submission, rubric, job_id)
+    snapshot, repository_status = repository_service.status_for_job(db, submission)
+    package = build_package(db, submission, rubric, job_id, snapshot)
     job = EvaluationJob(
         id=job_id,
         submission_id=submission.id,
@@ -57,7 +58,9 @@ def _create_job(
         prompt_version=package.prompt_version,
         input_package_hash=package.sha256(),
         input_truncated=package.truncated,
-        injection_findings=find_injection(submission),
+        injection_findings=find_injection(submission, snapshot),
+        repository_snapshot_id=snapshot.id if snapshot else None,
+        repository_status=repository_status,
         idempotency_key=idempotency_key,
         triggered_by=organizer.id,
     )
@@ -72,6 +75,7 @@ def _create_job(
             "rubric_version": rubric.version,
             "prompt_version": job.prompt_version,
             "input_package_hash": job.input_package_hash,
+            "repository_status": repository_status,
             "ai_mode": get_settings().ai_mode,
         },
     )

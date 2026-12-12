@@ -39,6 +39,10 @@ class EvaluationJob(CreatedAt, Base):
     input_package_hash: Mapped[str] = mapped_column(String(64))
     input_truncated: Mapped[bool] = mapped_column(default=False)
     injection_findings: Mapped[list[dict[str, Any]]] = mapped_column(JsonType, default=list)
+    # The repository snapshot frozen into the package, and its status when the job was created.
+    # "missing": a link was given but no snapshot exists. None: no repository link (OD-28, OD-33).
+    repository_snapshot_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("repository_snapshots.id"))
+    repository_status: Mapped[str | None] = mapped_column(String(30))
     status: Mapped[JobStatus] = mapped_column(enum_type(JobStatus, "job_status"), default=JobStatus.QUEUED)
     idempotency_key: Mapped[str] = mapped_column(String(100), unique=True)
     triggered_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))

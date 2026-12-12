@@ -14,6 +14,7 @@ class Submission(CreatedAt, UpdatedAt, Base):
     __tablename__ = "submissions"
     __table_args__ = (
         UniqueConstraint("hackathon_id", "team_id"),
+        UniqueConstraint("hackathon_id", "anonymous_code"),
         CheckConstraint("github_url IS NULL OR github_url LIKE 'https://%'", name="github_https"),
         CheckConstraint("demo_url IS NULL OR demo_url LIKE 'https://%'", name="demo_https"),
         Index("ix_submissions_hackathon_status", "hackathon_id", "status"),
@@ -22,6 +23,8 @@ class Submission(CreatedAt, UpdatedAt, Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     hackathon_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("hackathons.id"))
     team_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teams.id"))
+    # What judges see instead of the team name, for example "DL-07" (OD-30).
+    anonymous_code: Mapped[str] = mapped_column(String(12))
     rubric_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("rubrics.id"))
     project_title: Mapped[str] = mapped_column(String(200))
     project_description: Mapped[str] = mapped_column(Text)

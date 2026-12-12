@@ -9,7 +9,14 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models import Evaluation, EvaluationJob, FinalResult, ManualReview, VerificationResult
-from app.models.enums import AIProvider, FinalSource, JobStatus, SubmissionStatus, VerificationDecision
+from app.models.enums import (
+    AIProvider,
+    FinalSource,
+    JobStatus,
+    SubmissionStatus,
+    VerificationDecision,
+    repository_blocks_auto_finalization,
+)
 from app.services import audit_service, scoring_engine, verification_engine
 from app.services.state_machine import transition
 from app.services.verification_engine import CriterionSnapshot, EvalSnapshot, JobSnapshot
@@ -45,6 +52,7 @@ def verify_and_route(db: Session, job: EvaluationJob, *, interrupted: bool = Fal
             input_package_hash=job.input_package_hash,
             injection_suspected=bool(job.injection_findings),
             interrupted=interrupted,
+            repository_unreadable=repository_blocks_auto_finalization(job.repository_status),
         ),
         get_settings().score_threshold,
     )

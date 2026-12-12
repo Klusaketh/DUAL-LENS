@@ -43,6 +43,11 @@
 | TD-22 | Role onboarding: students self-register, organizers request + admin approval, judges by invitation | **Decided (OD-41, OD-42, 2026-12-05)** |
 | TD-23 | Required student profile fields | **Decided (OD-43, 2026-12-05)** |
 | TD-24 | Auth e-mails sent by Mailjet through Supabase custom SMTP | **Decided (2026-12-05)**; sender domain pending |
+| TD-25 | Blind evaluation: known names redacted before the AI; judges see anonymous codes | **Approved (OD-30, 2026-12-12)**; built |
+| TD-26 | Evaluator C: advisory third opinion from a third company, after the decision only | **Approved (OD-34, 2026-12-12)**; built |
+| TD-27 | Public GitHub repositories read at one fixed commit; SSRF-safe demo link check | **Approved (OD-28, 2026-12-12)**; built |
+| TD-28 | Unreadable repository link forces human review | **Approved (OD-33 b, 2026-12-12)**; repository part built |
+| TD-29 | Similarity check (TF-IDF documents, 5-token code shingles), organizers and admins only | **Approved (OD-37, 2026-12-12)**; built |
 
 ---
 
@@ -195,3 +200,24 @@
 | TD-12 | Plain SQL migrations stay the plan for Supabase. They are **not written yet**: the prototype creates SQLite tables from the SQLAlchemy models. |
 | TD-13 | The prototype signs its own JWT instead of checking Supabase tokens. The role is still read from the database on every request. |
 | A-05 | Temperature 0 is not sent to Claude (the current API rejects it) and is optional for OpenAI (`OPENAI_TEMPERATURE`). |
+
+
+## TD-25 — Blind evaluation — **Approved (OD-30)**
+
+`services/redaction.py` replaces, before the package is frozen: each member's e-mail (`[MEMBER_n_EMAIL]`), the user part of the e-mail when it contains digits (a roll number, `[MEMBER_n_ID]`), the full name and name parts of 4+ letters (`[MEMBER_n]`; single parts only as written, because "Grace" is also a word), the team name (`[TEAM]`) and the institution names the organizer lists (`[INSTITUTION]`). Whitespace inside a name may be a line break. Both models get the same redacted text and quotes are checked against it. Judges see `DL-07` instead of the team; organizers and admins see the team. **Limit:** names we do not know (a mentor, a name written only in an image) stay, and downloaded original files are not redacted.
+
+## TD-26 — Evaluator C, advisory only — **Approved (OD-34)**
+
+After the verification engine has stored "manual review required", the same frozen package goes to Evaluator C (`ai/advisory_evaluator.py`, any OpenAI-compatible Chat Completions endpoint). C never sees A or B, runs after the decision is committed, cannot finalize, is not counted in reports and is closed safely after a restart. Endpoints of OpenAI or Anthropic are refused, because a third opinion must come from a third company. The team still has to choose the company and model (cost decision).
+
+## TD-27 — GitHub snapshots and link checks — **Approved (OD-28)**
+
+`services/repository_reader.py` talks only to `api.github.com` and `codeload.github.com`; the student's link gives only owner and name. It reads the newest commit of the default branch once, downloads the archive into memory (25 MB, 200 MB unpacked, 10 000 entries, 60 files, 100 KB per file, 600 KB in total), keeps text files with known extensions and skips vendored, generated and binary files. Nothing is cloned, extracted to disk or run (rule 10 unchanged, OD-35 a). The files enter the package as `repo/<path>` segments within `REPOSITORY_MAX_CHARACTERS`. The demo link gets one request: https only, every address of every hop must be public, at most 3 redirects, 5 s, body never read; "reachable" never means "working". **Limit:** DNS can change between the check and the request (rebinding).
+
+## TD-28 — Repository red flag — **Approved (OD-33 b)**
+
+The job records the repository status when it is created. A link given but `missing`, `not_found`, `unreachable`, `invalid_url`, `unsupported_host`, `too_large` or `failed` adds `REPOSITORY_NOT_READABLE` (engine 1.1.0). `skipped` (reading switched off) adds nothing. The "claim contradicted by code" flag needs OD-32 and is not built yet.
+
+## TD-29 — Similarity check — **Approved (OD-37)**
+
+Per hackathon, on demand, no AI: TF-IDF cosine of the project text without the problem statement's words, Jaccard of 5-token code sequences, and word-for-word passages of 8+ words that are not shared by most projects. Levels: documents high ≥ 0.80, medium ≥ 0.50; code high ≥ 0.50, medium ≥ 0.20. Organizers and admins only, labelled "for investigation, not proof"; it never changes a score.

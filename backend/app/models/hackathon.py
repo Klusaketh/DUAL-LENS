@@ -5,7 +5,7 @@ from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, UniqueC
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, CreatedAt, UpdatedAt
-from app.database.types import UtcDateTime, enum_type
+from app.database.types import JsonType, UtcDateTime, enum_type
 from app.models.enums import HackathonStatus
 from app.models.user import User
 
@@ -27,6 +27,8 @@ class Hackathon(CreatedAt, UpdatedAt, Base):
         ForeignKey("rubrics.id", use_alter=True, name="fk_hackathons_active_rubric_id")
     )
     results_released_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    # Institution names that are hidden from the AI models (blind evaluation, OD-30).
+    blind_terms: Mapped[list[str]] = mapped_column(JsonType, default=list)
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
 
 

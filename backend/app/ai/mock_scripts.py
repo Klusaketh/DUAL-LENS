@@ -21,8 +21,13 @@ def scores(*values: str) -> dict[str, str]:
     return dict(zip(CRITERIA, values, strict=True))
 
 
-def pair(script_a: MockScript, script_b: MockScript) -> dict[AIProvider, MockScript]:
-    return {AIProvider.OPENAI: script_a, AIProvider.ANTHROPIC: script_b}
+def pair(
+    script_a: MockScript, script_b: MockScript, script_c: MockScript | None = None
+) -> dict[AIProvider, MockScript]:
+    scripts = {AIProvider.OPENAI: script_a, AIProvider.ANTHROPIC: script_b}
+    if script_c is not None:  # Evaluator C answers only after a submission went to a human
+        scripts[AIProvider.ADVISORY] = script_c
+    return scripts
 
 
 DEMO_SCRIPTS: dict[str, dict[AIProvider, MockScript]] = {
@@ -36,10 +41,12 @@ DEMO_SCRIPTS: dict[str, dict[AIProvider, MockScript]] = {
         MockScript(scores("16", "20", "16", "12", "8", "8")),
         MockScript(scores("17", "21.5", "17", "13", "8", "8.5")),
     ),
-    # A = 78, B = 85, difference 7: manual review (technical implementation is flagged)
+    # A = 78, B = 85, difference 7: manual review (technical implementation is flagged).
+    # Advisory C = 81.5: a third opinion for the judge, it changes nothing.
     "Crop Disease Scanner": pair(
         MockScript(scores("16", "15", "18", "13", "8", "8")),
         MockScript(scores("17", "22.5", "17.5", "12", "8", "8")),
+        MockScript(scores("16.5", "19", "17.5", "12.5", "8", "8")),
     ),
     # A = 90, B = 90, difference 0: finalized automatically with 90
     "Accessible Exam Reader": pair(

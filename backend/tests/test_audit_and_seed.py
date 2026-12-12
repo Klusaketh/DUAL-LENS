@@ -27,9 +27,10 @@ def test_every_important_action_is_recorded(world: World) -> None:
         "HACKATHON_CREATED", "RUBRIC_CREATED", "RUBRIC_APPROVED", "EVALUATOR_ASSIGNED", "HACKATHON_UPDATED",
         "TEAM_CREATED", "SUBMISSION_CREATED", "FILE_UPLOADED", "SUBMISSION_SUBMITTED", "HACKATHON_UPDATED",
         "EVALUATION_STARTED", "EVALUATION_COMPLETED", "EVALUATION_COMPLETED", "VERIFICATION_DECIDED",
+        "EVALUATION_COMPLETED",  # advisory Evaluator C, only after the decision (OD-34)
         "MANUAL_REVIEW_FINALIZED", "RESULTS_RELEASED",
     ]
-    assert chain(world) == {"ok": True, "records_checked": 16, "first_broken_sequence_no": None}
+    assert chain(world) == {"ok": True, "records_checked": 17, "first_broken_sequence_no": None}
     only_one = ok(world.client.get(f"{path}&action=VERIFICATION_DECIDED", headers=world.organizer))["items"]
     assert only_one[0]["details"]["difference"] == "7.00"
     assert error_code(world.client.get(f"{API}/audit-logs", headers=world.organizer), 422)  # hackathon needed
@@ -82,7 +83,8 @@ def test_demo_data_gives_the_six_expected_results(client: TestClient) -> None:
         ("80.00", "85.00", "5.00", auto, "82.500", []),
         ("78.00", "85.00", "7.00", manual, None, ["SCORE_DIFFERENCE_EXCEEDS_THRESHOLD"]),
         ("90.00", "90.00", "0.00", auto, "90.000", []),
-        ("84.00", None, None, manual, None, ["EVALUATION_B_FAILED"]),
+        # Its repository link answers "not found or private" (OD-33): a human decides anyway.
+        ("84.00", None, None, manual, None, ["EVALUATION_B_FAILED", "REPOSITORY_NOT_READABLE"]),
         (None, "79.00", None, manual, None, ["EVALUATION_A_INVALID"]),
     ]
     assert (report["evaluations_failed"], report["evaluations_validation_failed"]) == (1, 1)
