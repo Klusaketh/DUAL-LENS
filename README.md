@@ -63,9 +63,9 @@ Open <http://localhost:3100>. The interactive API documentation is at <http://lo
 
 On macOS or Linux, use `.venv/bin/python` and `npm`.
 
-Use the sign-in details printed by the local demo setup.
-
 ### Demo in 5 minutes
+
+Use the sign-in details printed by the local demo setup. Open each role in a separate browser tab.
 
 1. **Organizer:** open "Smart Solutions Challenge", click **Start evaluation**. Three projects are finalized automatically (82/85, 80/85 with a difference of exactly 5, 90/90). Three go to a human (78/85, a timeout of B, an invalid answer of A).
 2. **Evaluator:** open a review, compare A and B side by side, enter scores and a justification, finalize. Do this for all three.
