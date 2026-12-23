@@ -18,10 +18,34 @@ class Settings(BaseSettings):
     )
 
     # Storage
+    storage_mode: Literal["local", "supabase"] = "local"
+    supabase_service_key: SecretStr = SecretStr("")
+    real_job_limit: int | None = None
+    model_prices_usd: dict[str, tuple[Decimal, Decimal]] = {}
+    deployment_mode: Literal["local", "hosted"] = "local"
+
+    def check_deployment(self) -> None:
+        if self.deployment_mode == "local":
+            return
+        ready = (
+            self.auth_mode == "supabase" and self.storage_mode == "supabase"
+            and self.database_url.startswith("postgresql+psycopg://")
+            and self.supabase_url.startswith("https://") and self.supabase_publishable_key
+            and self.supabase_service_key.get_secret_value()
+            and self.job_mode == "worker"
+            and all(origin.strip().startswith("https://") for origin in self.cors_origins.split(","))
+            and (self.ai_mode == "mock" or (self.real_job_limit is not None and self.real_job_limit > 0
+                 and self.provider_is_configured("openai") and self.provider_is_configured("anthropic")))
+        )
+        if not ready:
+            raise RuntimeError("Hosted deployment settings incomplete. See docs/PRODUCT_PREVIEW.md.")
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'data' / 'dual_lens.db').as_posix()}"
     upload_dir: Path = BACKEND_DIR / "data" / "uploads"
 
     # Login
+    auth_mode: Literal['demo', 'supabase'] = 'demo'
+    supabase_url: str = ''
+    supabase_publishable_key: str = ''
     jwt_secret: SecretStr = SecretStr("")
     access_token_minutes: int = 480
 
@@ -40,6 +64,7 @@ class Settings(BaseSettings):
     ai_max_retries: int = 2
     ai_retry_base_seconds: float = 2
     ai_max_output_tokens: int = 16000
+    job_mode: Literal["inline", "worker"] = "inline"
     evaluation_concurrency: int = 3
     max_input_characters: int = 200_000
 

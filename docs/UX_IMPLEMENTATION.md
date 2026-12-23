@@ -160,3 +160,7 @@ Start the backend and the frontend as described in the README, log in as the dem
 | Browser checks (Edge, all four roles, 1440, 1024 and 390 px) | 39 of 39 passed |
 
 Details and what was not tested: `TEST_RESULTS.md`, section 4. Screenshots 11 to 19 in `docs/screenshots/`.
+
+## Product roadmap decision
+
+The owner accepted the recommended options for OD-28 through OD-40 and D-1 through D-5 for development. The newer account decisions OD-26 and OD-41 through OD-43 govern hosted registration. Keep demo login local. Student code is never executed. No paid runs or production rollout have been performed.

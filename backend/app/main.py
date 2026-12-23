@@ -40,9 +40,16 @@ def _is_too_large(request: Request) -> bool:
 
 
 def _start_database() -> None:
+    get_settings().check_deployment()
     if get_database().is_sqlite:
         create_tables()
-    recover_interrupted_jobs()
+    settings = get_settings()
+    if settings.evaluation_concurrency < 1:
+        raise RuntimeError("Evaluation concurrency must be positive.")
+    if settings.job_mode == "inline":
+        recover_interrupted_jobs()
+    elif get_database().is_sqlite:
+        raise RuntimeError("Worker mode requires PostgreSQL.")
 
 
 @asynccontextmanager
@@ -80,7 +87,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=[origin.strip() for origin in get_settings().cors_origins.split(",")],
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "If-Match"],
         expose_headers=["Content-Disposition", "X-Request-ID"],
     )
     return app

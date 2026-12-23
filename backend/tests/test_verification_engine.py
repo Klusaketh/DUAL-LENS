@@ -150,3 +150,19 @@ def test_rule_holds_for_every_possible_pair_of_totals() -> None:
         for half_b in steps:
             outcome = verify(result_a(str(Decimal(half_a) / 2)), result_b(str(Decimal(half_b) / 2)), JOB)
             assert (outcome.decision == ELIGIBLE) == (abs(half_a - half_b) <= 10)
+
+
+def test_insufficient_evidence_prevents_finalize():
+    outcome = verify(result_a("80", insufficient_evidence=True), result_b("80"), JOB)
+    assert outcome.decision == MANUAL
+    assert "INSUFFICIENT_EVIDENCE" in outcome.reasons
+
+
+def test_provider_b_absent():
+    assert verify(result_a("80"), None, JOB).reasons == ["EVALUATION_B_MISSING"]
+
+
+def test_no_repository_evidence_requires_review():
+    job = JobSnapshot(RUBRIC_ID, PACKAGE_HASH, repository_unverified=True)
+    outcome = verify(result_a("86"), result_b("86"), job)
+    assert outcome.decision == MANUAL and outcome.reasons == ["REPOSITORY_UNVERIFIED"]

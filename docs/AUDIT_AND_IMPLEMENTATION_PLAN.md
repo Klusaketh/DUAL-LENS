@@ -104,7 +104,7 @@ The two AI evaluators get one frozen input package (SHA-256 hash), are called se
 | T-08 | Frontend has unit tests only; mobile layout checked by screenshots only | Master prompt test 17 | Phase 8 |
 | T-09 | The engine test covers "Model A missing" but not "Model B missing" (B is tested as *failed*) | Master prompt test 5 | Phase 5 (small) |
 | T-10 | README link typo `locanplhost` | Broken link | **Fixed in Phase 1** |
-| T-11 | The folder is not a Git repository | No history, no rollback, no review during a large change | **Before Phase 2** (team) |
+| T-11 | The folder is not a Git repository | No history, no rollback, no review during a large change | **Done**: GitHub repository Klusaketh/DUAL-LENS |
 | T-12 | Long submissions are cut at the end (OD-13) | Evidence late in a long document is lost | Phase 3 (OD-29) |
 
 ## 5. Conflicts and new decisions
@@ -198,11 +198,11 @@ Each phase follows `PROJECT_RULES.md`: explain → list files → build → run 
 
 | Slice | Work | Tests |
 |---|---|---|
-| 2.1 | SQL migrations for the current tables, PostgreSQL triggers, RLS; run the whole suite on PostgreSQL | Existing 281 tests on PostgreSQL; triggers refuse changes; RLS denies direct access |
+| 2.1 | SQL migrations for the current tables, PostgreSQL triggers, RLS; run the whole suite on PostgreSQL | Existing 281 tests on PostgreSQL; triggers refuse changes; RLS denies direct access. **Done 2026-12-16:** migrations, runner, triggers and RLS; the whole suite passes on PostgreSQL (309 tests, `TEST_RESULTS.md` 1.1). Not yet applied to a Supabase project |
 | 2.2 | Supabase Auth: sign-up as student, e-mail confirmation, password reset, logout, session refresh; backend checks Supabase tokens; prototype login removed; profile page | Token checks with a test signing key; role always from our table; registration cannot choose a role |
-| 2.3 | Hackathons: registration deadline (teams until then, submissions until the submission deadline); organizer view of participants and teams, remove a member before the deadline | Deadline rules; only the owner manages teams |
-| 2.4 | Rubrics: show criterion share (maximum marks ÷ 100) as the weight (I-02) | — (display only) |
-| 2.5 | Submissions: new fields, file categories, team history view from the audit log (internal events hidden) | Fields saved and locked after submit; students never see internal events |
+| 2.3 | Hackathons: registration deadline (teams until then, submissions until the submission deadline); organizer view of participants and teams, remove a member before the deadline | Deadline rules; only the owner manages teams. **Done 2026-12-16** (never the leader, never after the team submitted) |
+| 2.4 | Rubrics: show criterion share (maximum marks ÷ 100) as the weight (I-02) | — (display only). **Already existed**: the rubric table shows a weight bar and percentage |
+| 2.5 | Submissions: new fields, file categories, team history view from the audit log (internal events hidden) | Fields saved and locked after submit; students never see internal events. **Done 2026-12-16** (the new fields go into the AI package as student data) |
 
 ### Phase 3 — Documents, repositories, retrieval, anonymisation
 
@@ -284,3 +284,7 @@ Full suite on PostgreSQL; security review; RLS tests; dependency audit; PyMuPDF 
 ## 10. Scope note
 
 The master prompt describes nine phases. Phases 2 to 6 make the core product trustworthy: accounts, evidence from documents and code, two real evaluators, red flags, human review and honest dashboards. Phase 7 features are optional and each can be dropped. A feature counts as done only when it works and has tests, not when its screen exists.
+
+## Product roadmap decision
+
+The owner accepted the recommended options for OD-28 through OD-40 and D-1 through D-5 for development. The newer account decisions OD-26 and OD-41 through OD-43 govern hosted registration. Keep demo login local. Student code is never executed. No paid runs or production rollout have been performed.

@@ -37,9 +37,12 @@ export interface Hackathon {
   description: string | null;
   problem_statement: string;
   submission_deadline: string;
+  /** Teams are formed until then; null means until the submission deadline. */
+  registration_deadline: string | null;
   status: HackathonStatus;
   results_released_at: string | null;
   submissions_open: boolean;
+  registration_open: boolean;
   active_rubric: { id: string; version: number; title: string; content_hash: string } | null;
   created_at: string;
 }
@@ -49,6 +52,8 @@ export interface Team {
   hackathon_id: string;
   name: string;
   members: { user_id: string; full_name: string; email: string; member_role: string }[];
+  /** Only in the organizer's list. */
+  submission_status?: SubmissionStatus | null;
 }
 
 export interface Criterion {
@@ -61,6 +66,7 @@ export interface Criterion {
 }
 
 export interface Rubric {
+  updated_at: string;
   id: string;
   hackathon_id: string;
   version: number;
@@ -91,6 +97,17 @@ export interface SubmissionFile {
   extraction_status: string;
   extraction_error: string | null;
   page_count: number | null;
+  category: FileCategory;
+}
+
+export type FileCategory = "presentation" | "documentation" | "supporting";
+
+/** One line of a team's own history (internal evaluation events are never included). */
+export interface HistoryEntry {
+  action: string;
+  at: string;
+  actor_name: string | null;
+  detail: string | null;
 }
 
 export interface Submission {
@@ -104,6 +121,9 @@ export interface Submission {
   github_url: string | null;
   demo_url: string | null;
   additional_info: string | null;
+  problem_statement: string | null;
+  proposed_solution: string | null;
+  tech_stack: string | null;
   status: SubmissionStatus;
   submitted_at: string | null;
   results_released: boolean;

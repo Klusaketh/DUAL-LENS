@@ -7,9 +7,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import DocumentSegment, EvaluationJob, Hackathon, Submission, SubmissionFile, TeamMember, User
-from app.models.enums import ExtractionStatus, SubmissionStatus
-from app.schemas.submissions import SubmissionCreate, SubmissionFields
+from app.models import (
+    AuditLog,
+    DocumentSegment,
+    EvaluationJob,
+    Hackathon,
+    Submission,
+    SubmissionFile,
+    TeamMember,
+    User,
+)
+from app.models.enums import ExtractionStatus, FileCategory, SubmissionStatus
+from app.schemas.submissions import HistoryEntryOut, SubmissionCreate, SubmissionFields
 from app.security.permissions import get_team_submission
 from app.services import audit_service, document_processor, file_storage
 from app.services.hackathon_service import ensure_submissions_open
@@ -68,7 +77,8 @@ def update_submission(db: Session, student: User, submission: Submission, data: 
 
 
 def upload_file(
-    db: Session, student: User, submission_id: uuid.UUID, filename: str | None, stream: BinaryIO
+    db: Session, student: User, submission_id: uuid.UUID, filename: str | None, stream: BinaryIO,
+    category: FileCategory = FileCategory.SUPPORTING,
 ) -> SubmissionFile:
     settings = get_settings()
     submission = get_team_submission(db, student, submission_id)
@@ -103,6 +113,7 @@ def upload_file(
         extraction_error=extraction.error,
         page_count=extraction.page_count,
         uploaded_by=student.id,
+        category=category.value,
         segments=[
             DocumentSegment(
                 segment_type=segment.segment_type, segment_number=segment.number,
@@ -118,6 +129,7 @@ def upload_file(
         _audit(
             db, "FILE_UPLOADED", submission, student, file_id=str(record.id), sha256=record.sha256,
             size_bytes=record.size_bytes, extraction_status=record.extraction_status.value,
+            category=record.category,
         )
         db.commit()
     except Exception:
@@ -167,9 +179,77 @@ def reopen(db: Session, student: User, submission: Submission) -> Submission:
     if db.scalar(select(EvaluationJob).where(EvaluationJob.submission_id == submission.id)):
         raise InvalidStateError("Evaluation has already started.")
     transition(db, submission, SubmissionStatus.AWAITING_EVALUATIONS, SubmissionStatus.DRAFT)
+    from app.models.submission import RepositorySnapshot
+    if snapshot := db.get(RepositorySnapshot, submission.id):
+        db.delete(snapshot)
     submission.submitted_at = None
     submission.submitted_by = None
     db.flush()
     _audit(db, "SUBMISSION_REOPENED", submission, student)
     db.commit()
     return submission
+
+
+def change_file_category(
+    db: Session, student: User, submission: Submission, file_id: uuid.UUID, category: FileCategory
+) -> SubmissionFile:
+    _ensure_editable(submission)
+    file = next((item for item in submission.active_files if item.id == file_id), None)
+    if file is None:
+        raise NotFoundError("File not found.")
+    file.category = category.value
+    db.flush()
+    _audit(db, "FILE_CATEGORY_CHANGED", submission, student, file_id=str(file_id), category=category.value)
+    db.commit()
+    return file
+
+
+# Only what the team itself did. Evaluation, verification and review events stay internal.
+TEAM_VISIBLE_ACTIONS = (
+    "TEAM_CREATED", "TEAM_MEMBER_ADDED", "TEAM_MEMBER_REMOVED",
+    "SUBMISSION_CREATED", "SUBMISSION_UPDATED", "SUBMISSION_SUBMITTED", "SUBMISSION_REOPENED",
+    "FILE_UPLOADED", "FILE_REMOVED", "FILE_CATEGORY_CHANGED",
+)
+
+
+def team_history(db: Session, submission: Submission) -> list[HistoryEntryOut]:
+    rows = db.scalars(
+        select(AuditLog)
+        .where(
+            AuditLog.action.in_(TEAM_VISIBLE_ACTIONS),
+            AuditLog.entity_id.in_([submission.id, submission.team_id]),
+        )
+        .order_by(AuditLog.sequence_no.desc())
+    ).all()
+    file_names = {str(file.id): file.original_filename for file in submission.files}
+    person_ids = {row.actor_id for row in rows} | {
+        _uuid(row.details.get(key)) for row in rows for key in ("added_user_id", "removed_user_id")
+    }
+    person_ids.discard(None)
+    people = {user.id: user.full_name for user in db.scalars(select(User).where(User.id.in_(person_ids)))}
+    return [
+        HistoryEntryOut(
+            action=row.action, at=row.created_at,
+            actor_name=people.get(row.actor_id) if row.actor_id else None,
+            detail=_history_detail(row.details, file_names, people),
+        )
+        for row in rows
+    ]
+
+
+def _uuid(value: object) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(value)) if value else None
+    except ValueError:
+        return None
+
+
+def _history_detail(details: dict, file_names: dict[str, str], people: dict[uuid.UUID, str]) -> str | None:
+    """A short, safe text: a file name or a person's name. Never hashes or internal IDs."""
+    if "file_id" in details:
+        return file_names.get(details["file_id"])
+    for key in ("added_user_id", "removed_user_id"):
+        person = _uuid(details.get(key))
+        if person:
+            return people.get(person)
+    return details.get("name") or details.get("project_title")

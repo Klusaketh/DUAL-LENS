@@ -35,6 +35,7 @@ def _ensure_can_evaluate(db: Session, hackathon: Hackathon) -> Rubric:
 def _create_job(
     db: Session, organizer: User, submission: Submission, rubric: Rubric, idempotency_key: str
 ) -> EvaluationJob:
+    db.refresh(submission, with_for_update=True)
     if submission.status != SubmissionStatus.AWAITING_EVALUATIONS or _has_active_job(db, submission):
         raise InvalidStateError(
             "This submission is not waiting for evaluation, or its evaluation is already running.",
@@ -43,6 +44,13 @@ def _create_job(
     if not has_usable_text(submission):
         raise InvalidStateError("The submission has no readable text.", {"reason": "NO_USABLE_CONTENT"})
 
+    settings = get_settings()
+    if settings.ai_mode == "real" and settings.real_job_limit is not None:
+        db.get_one(Hackathon, submission.hackathon_id, with_for_update=True)
+        count = db.scalar(select(func.count(EvaluationJob.id)).join(Submission)
+                          .where(Submission.hackathon_id == submission.hackathon_id))
+        if (count or 0) >= settings.real_job_limit:
+            raise InvalidStateError("This event has reached its evaluation job limit.")
     last_attempt = db.scalar(
         select(func.max(EvaluationJob.attempt_number)).where(EvaluationJob.submission_id == submission.id)
     )

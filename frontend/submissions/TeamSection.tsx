@@ -47,7 +47,7 @@ export function TeamSection({ hackathon, team, onChange }: {
           ))}
         </ul>
       )}
-      {hackathon.submissions_open && (!team || isLeader) && (
+      {hackathon.registration_open && (!team || isLeader) && (
         <form onSubmit={submit} className={`space-y-3 ${team ? "mt-4 border-t border-line pt-4" : ""}`}>
           <Field label={team ? "Add a student by email" : "Team name"}>
             <input className={inputStyle} type={team ? "email" : "text"} required minLength={2} value={text}
@@ -59,7 +59,11 @@ export function TeamSection({ hackathon, team, onChange }: {
           </Button>
         </form>
       )}
-      {!team && !hackathon.submissions_open && <Alert look="info">Submissions are closed for this hackathon.</Alert>}
+      {!hackathon.registration_open && (!team || hackathon.submissions_open) && (
+        <Alert look="info">
+          {team ? "Team registration has closed, so the team can no longer change." : "Team registration is closed for this hackathon."}
+        </Alert>
+      )}
       <div className="mt-3"><Alert>{error}</Alert></div>
     </Card>
   );

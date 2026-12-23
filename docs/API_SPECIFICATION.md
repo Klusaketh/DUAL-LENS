@@ -1,5 +1,9 @@
 # Dual Lens — API Specification (v1)
 
+## Pilot features
+
+POST /workspaces/{space_id}/events/{event_id} links owned unreleased events. POST /reports/submissions/{submission_id}/certificate issues a personal certificate after release. GET /reports/certificates/{certificate_id} provides public verification with no scores or contact details. Event metrics group usage by provider and model with nullable estimated_usd.
+
 | Item | Value |
 |---|---|
 | Project | Dual Lens — Team Deep Spark |
@@ -91,10 +95,12 @@ Request:
   "title": "KLU Hack Horizon 2026",
   "description": "One-day hackathon",
   "problem_statement": "Build ...",
-  "submission_deadline": "2026-12-20T12:30:00Z"
+  "submission_deadline": "2026-12-20T12:30:00Z",
+  "registration_deadline": "2026-12-18T12:30:00Z"
 }
 ```
-Validation: title 3–200 chars; problem statement required; deadline in the future.
+Validation: title 3–200 chars; problem statement required; deadlines in the future. `registration_deadline` is optional (Phase 2.3): teams are created and changed until then, submissions until the submission deadline. Empty means "until the submission deadline". It must not be after the submission deadline (422).
+Every hackathon response also has `registration_deadline` and `registration_open`.
 Response `201` hackathon (`status: "draft"`). Errors: 401, 403, 422.
 
 ### GET `/hackathons`
@@ -104,16 +110,19 @@ Role: any. Students see `open`, `closed`, `completed`; organizers see their own;
 Role: as above. Response: hackathon + `active_rubric` (approved version summary). Errors: 404.
 
 ### PATCH `/hackathons/{id}`
-Role: owner. Allowed fields: title, description, problem_statement, submission_deadline, status (`draft → open → closed`). Rejected once status is `evaluating` or later (409 `INVALID_STATE`). Errors: 403, 404, 409, 422.
+Role: owner. Allowed fields: title, description, problem_statement, submission_deadline, registration_deadline, status (`draft → open → closed`). Rejected once status is `evaluating` or later (409 `INVALID_STATE`). Errors: 403, 404, 409, 422.
 
 ### POST `/hackathons/{id}/evaluators` **(added — FR-HACK-04)**
 Role: owner. Request `{"user_id":"..."}` (user must have role evaluator). Response `201`. Errors: 404, 409 `DUPLICATE`, 422.
 
 ### POST `/hackathons/{id}/teams` **(added — FR-TEAM-01)**
-Role: student. Request `{"name":"Deep Spark"}`. Creates team, caller = leader. Errors: 409 `DUPLICATE` (name taken, or caller already in a team for this hackathon), 400 `DEADLINE_PASSED`.
+Role: student. Request `{"name":"Deep Spark"}`. Creates team, caller = leader. Errors: 409 `DUPLICATE` (name taken, or caller already in a team for this hackathon), 400 `DEADLINE_PASSED` (after the registration deadline).
 
 ### POST `/teams/{id}/members` **(added — FR-TEAM-02)**
-Role: team leader. Request `{"email":"member@kluniversity.in"}`. Errors: 404 (no such student), 409 (already in a team).
+Role: team leader. Request `{"email":"member@kluniversity.in"}`. Errors: 404 (no such student), 409 (already in a team), 400 `DEADLINE_PASSED` (after the registration deadline).
+
+### DELETE `/hackathons/{id}/teams/{team_id}/members/{user_id}` **(added — Phase 2.3)**
+Role: owner. Removes a member before the registration deadline. Never the leader, and never after the team has submitted (the project keeps the members it was submitted by). Response: the team. Audit `TEAM_MEMBER_REMOVED`. Errors: 400 `DEADLINE_PASSED`, 404, 409 `INVALID_STATE`.
 
 ### POST `/hackathons/{id}/release-results` **(added — FR-HACK-07)**
 Role: owner. Allowed only when every submission is `auto_finalized`, `manually_finalized` or `failed`. Sets `results_released_at`. Errors: 409 with the count of unfinished submissions.
@@ -164,8 +173,10 @@ Errors: 409 `INVALID_STATE`, 422 `VALIDATION_ERROR` with `details: {"sum_of_crit
 Role: student (team member). Request:
 ```json
 {"hackathon_id":"h1...","project_title":"Dual Lens","project_description":"...",
- "github_url":"https://github.com/deep-spark/dual-lens","demo_url":"https://...","additional_info":""}
+ "github_url":"https://github.com/deep-spark/dual-lens","demo_url":"https://...","additional_info":"",
+ "problem_statement":"...","proposed_solution":"...","tech_stack":"Python, FastAPI, Next.js"}
 ```
+The last three fields (Phase 2.5) are optional (up to 5000, 5000 and 500 characters). Both AI evaluators receive them inside the student-written part of the prompt; they are scanned for prompt injection like the description.
 Validation: caller is in a team for this hackathon; one submission per team; URLs must be `https://`; before deadline.
 Response `201` (`status: "draft"`). Errors: 400 `DEADLINE_PASSED`, 409 `DUPLICATE`, 422.
 
@@ -176,17 +187,23 @@ Role: students → own team's; organizer → `?hackathon_id=` of own hackathons;
 Role: see `can_view_submission` (LLD §12). Response includes files with extraction status. Students get **no** evaluation data until results are released. Errors: 404.
 
 ### POST `/submissions/{id}/files`
-Role: team member. `multipart/form-data`, field `file`.
+Role: team member. `multipart/form-data`, field `file`, optional field `category`: `presentation`, `documentation` or `supporting` (default; Phase 2.5).
 Validation: ≤ 15 MB; ≤ 5 active files; content must be real PDF/DOCX/PPTX; submission is `draft` and before deadline.
 Response `201`:
 ```json
 {"id":"f9...","original_filename":"project_report.pdf","detected_mime_type":"application/pdf",
- "size_bytes":1830221,"sha256":"a3f1...","extraction_status":"extracted","page_count":14}
+ "size_bytes":1830221,"sha256":"a3f1...","extraction_status":"extracted","page_count":14,"category":"presentation"}
 ```
 Errors: 400 `FILE_REJECTED` (`details.reason`: `UNSUPPORTED_TYPE`, `CORRUPT_FILE`, `ARCHIVE_TOO_LARGE`), 409 `INVALID_STATE`, 413 `FILE_TOO_LARGE`.
 
 ### DELETE `/submissions/{id}/files/{file_id}` **(added — FR-SUB-06)**
 Role: team member, draft only. Marks the file inactive (kept for audit). Response `204`.
+
+### PATCH `/submissions/{id}/files/{file_id}` **(added — Phase 2.5)**
+Role: team member, draft only. Request `{"category":"documentation"}`. Response: the file. Audit `FILE_CATEGORY_CHANGED`.
+
+### GET `/submissions/{id}/history` **(added — Phase 2.5)**
+Role: student in the team. The team's own history from the audit log, newest first: team created, members added or removed, draft created and changed, files uploaded, removed or recategorized, submitted, reopened. Evaluation, verification and review events are never included. Each entry: `action`, `at`, `actor_name`, `detail` (a file name or a person's name). Errors: 403 for other roles, 404 for students outside the team.
 
 ### POST `/submissions/{id}/submit` **(added — FR-SUB-06, LLD §15)**
 Role: team member. Requires ≥ 1 file with `extraction_status = extracted`. `draft → awaiting_evaluations`. Errors: 409 (`NO_USABLE_CONTENT` in details), 400 `DEADLINE_PASSED`.
@@ -314,6 +331,7 @@ Role: admin. Response `{"ok": true, "records_checked": 1532}` or `{"ok": false, 
 | POST | /hackathons/{id}/evaluators | owner | added |
 | POST | /hackathons/{id}/teams | student | added |
 | POST | /teams/{id}/members | team leader | added |
+| DELETE | /hackathons/{id}/teams/{team_id}/members/{user_id} | owner | added (2.3) |
 | POST | /hackathons/{id}/release-results | owner | added |
 | POST | /hackathons/{id}/rubrics | owner | spec |
 | GET | /hackathons/{id}/rubrics | scoped | spec |
@@ -325,6 +343,8 @@ Role: admin. Response `{"ok": true, "records_checked": 1532}` or `{"ok": false, 
 | GET | /submissions/{id} | scoped | spec |
 | POST | /submissions/{id}/files | team member | spec |
 | DELETE | /submissions/{id}/files/{file_id} | team member | added |
+| PATCH | /submissions/{id}/files/{file_id} | team member | added (2.5) |
+| GET | /submissions/{id}/history | team member | added (2.5) |
 | POST | /submissions/{id}/submit | team member | added |
 | POST | /submissions/{id}/send-to-review | owner | added |
 | POST | /submissions/{id}/evaluate | owner | spec |
@@ -369,3 +389,9 @@ The exact, always current schema is shown at `http://localhost:8000/docs` while 
 - The page cursor is an encoded position. `GET /reviews/pending` returns the whole queue without paging.
 - `PATCH /rubrics/{id}` expects the complete rubric, not single fields.
 - Requests larger than 16 MB are refused with 413 before the body is read.
+
+## Sprint 1 local verification
+
+Run backend migrations against a dedicated PostgreSQL database with python -m app.database.migrate. Start the app as in README. In Settings a student requests organizer access. An administrator reviews requests. An organizer can group owned events and invite judges by email address. An active evaluator with that address accepts in Settings within seven days. Access remains event-specific. These are in-app invitations. Multi-owner tenancy and outgoing invitations remain pending.
+
+Hosted mode requires AUTH_MODE=supabase, SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY on the backend and NEXT_PUBLIC_AUTH_MODE=supabase, NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in the frontend build. Use only the publishable client identifier. Keep private keys server-side. Enable email confirmation and Google login, allow the login callback and reset query, and configure Mailjet SMTP in Supabase Auth. Use a fresh database without demo accounts. Bootstrap an administrator separately. Hosted login validates each bearer token with the configured Auth user endpoint. Never publish demo mode.

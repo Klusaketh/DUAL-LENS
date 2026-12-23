@@ -44,6 +44,8 @@ def health(db: ReadDb) -> dict:
 @router.post("/auth/login")
 def login(data: LoginRequest, db: ReadDb) -> LoginResponse:
     """PROTOTYPE ONLY: Supabase Auth replaces this endpoint."""
+    if get_settings().auth_mode != "demo":
+        raise AuthenticationError("Demo login is disabled.")
     email = data.email.lower()
     login_limiter.check(email)
     user = db.scalar(select(User).where(User.email == email))

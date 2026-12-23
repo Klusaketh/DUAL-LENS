@@ -12,13 +12,21 @@ from app.models.user import User
 
 class Hackathon(CreatedAt, UpdatedAt, Base):
     __tablename__ = "hackathons"
-    __table_args__ = (Index("ix_hackathons_status_deadline", "status", "submission_deadline"),)
+    __table_args__ = (
+        Index("ix_hackathons_status_deadline", "status", "submission_deadline"),
+        CheckConstraint(
+            "registration_deadline IS NULL OR registration_deadline <= submission_deadline",
+            name="registration_before_submission",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(Text)
     problem_statement: Mapped[str] = mapped_column(Text)
     submission_deadline: Mapped[datetime] = mapped_column(UtcDateTime)
+    # Teams are formed until then. None means "until the submission deadline".
+    registration_deadline: Mapped[datetime | None] = mapped_column(UtcDateTime)
     status: Mapped[HackathonStatus] = mapped_column(
         enum_type(HackathonStatus, "hackathon_status"), default=HackathonStatus.DRAFT
     )

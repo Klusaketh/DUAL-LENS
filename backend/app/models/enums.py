@@ -77,3 +77,9 @@ class ReviewStatus(StrEnum):
 class FinalSource(StrEnum):
     AUTO = "auto"
     MANUAL = "manual"
+
+
+class FileCategory(StrEnum):
+    PRESENTATION = "presentation"
+    DOCUMENTATION = "documentation"
+    SUPPORTING = "supporting"

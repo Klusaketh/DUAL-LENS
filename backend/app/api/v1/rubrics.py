@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Header
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,13 +10,13 @@ from app.models.enums import UserRole
 from app.schemas.hackathons import RubricIn, RubricOut
 from app.security.permissions import CurrentUser, OrganizerUser, get_owned_hackathon, get_visible_hackathon
 from app.services import rubric_service
-from app.utils.errors import NotFoundError
+from app.utils.errors import InvalidStateError, NotFoundError
 
 router = APIRouter(tags=["Rubrics"])
 
 
 def _get_owned_rubric(db: Session, user: User, rubric_id: uuid.UUID) -> tuple[Hackathon, Rubric]:
-    rubric = db.get(Rubric, rubric_id)
+    rubric = db.get(Rubric, rubric_id, with_for_update=True)
     if rubric is None:
         raise NotFoundError("Rubric not found.")
     return get_owned_hackathon(db, user, rubric.hackathon_id), rubric
@@ -50,8 +50,11 @@ def get_rubric(rubric_id: uuid.UUID, user: CurrentUser, db: Db) -> Rubric:
 
 
 @router.patch("/rubrics/{rubric_id}", response_model=RubricOut)
-def update_rubric(rubric_id: uuid.UUID, data: RubricIn, user: OrganizerUser, db: Db) -> Rubric:
+def update_rubric(rubric_id: uuid.UUID, data: RubricIn, user: OrganizerUser, db: Db,
+                  if_match: str | None = Header(default=None)) -> Rubric:
     _, rubric = _get_owned_rubric(db, user, rubric_id)
+    if if_match and if_match.strip('"').replace("Z", "+00:00") != rubric.updated_at.isoformat():
+        raise InvalidStateError("Another tab changed this draft. Reload before saving.")
     return rubric_service.update_rubric(db, user, rubric, data)
 
 

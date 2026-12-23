@@ -176,6 +176,8 @@ def reset_local_data() -> None:
 
 
 def main() -> None:
+    if get_settings().auth_mode != "demo":
+        raise RuntimeError("Demo seeding is disabled for hosted login.")
     parser = argparse.ArgumentParser(description="Create starting data for Dual Lens")
     parser.add_argument("--demo", action="store_true", help="add a hackathon with 6 demo submissions")
     parser.add_argument("--reset", action="store_true", help="delete the local SQLite data first")

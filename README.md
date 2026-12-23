@@ -84,6 +84,24 @@ cd backend
 
 The tests use a temporary database and never call a paid API.
 
+### PostgreSQL (Phase 2, optional for now)
+
+The prototype still uses SQLite by default. The PostgreSQL schema lives in `supabase/migrations/` (8 plain SQL files: tables, triggers, Row Level Security).
+
+1. Install PostgreSQL 17 locally (for example `winget install PostgreSQL.PostgreSQL.17`) and add `C:\Program Files\PostgreSQL\17\bin` to `PATH`.
+2. Keep the password out of the project: put it in `%APPDATA%\postgresql\pgpass.conf` as `localhost:5432:*:postgres:<password>`.
+3. Run the tests on PostgreSQL. Every test gets a fresh, migrated database that is dropped afterwards. Only a server on this computer is accepted:
+
+```powershell
+cd backend
+$env:TEST_DATABASE_URL = "postgresql+psycopg://postgres@localhost:5432/postgres"
+.\.venv\Scripts\python -m pytest
+```
+
+4. To run the app itself on PostgreSQL, create an empty database, set `DATABASE_URL=postgresql+psycopg://postgres@localhost:5432/<name>` in `backend/.env`, then run `python -m app.database.migrate` and `python -m app.seed --demo`.
+
+`tests/test_postgres_schema.py` runs only on PostgreSQL. It checks that the schema matches the models, that every table has RLS, and that the triggers refuse forbidden changes.
+
 ### Real AI mode (costs money)
 
 1. Copy `backend/.env.example` to `backend/.env`. Git ignores this file. Never share it.
@@ -146,6 +164,12 @@ DUAL LENS/
 │   ├── app/             pages
 │   ├── dashboard/  evaluations/  reviews/  submissions/    parts of the pages
 │   └── components/  lib/  types/
-├── supabase/migrations/ SQL migrations (still empty)
+├── supabase/migrations/ SQL migrations for PostgreSQL / Supabase (0001 … 0008)
 └── docs/
 ```
+
+## Local product preview
+
+Use Settings for workspaces and judge invitations. In an organizer event, close submissions before capturing links in Evaluation. Capture public repositories before starting evaluation. Review slides and source excerpts in Human reviews. Released results include a print option and one appeal per team.
+
+See [Product preview](docs/PRODUCT_PREVIEW.md) for setup, limits and remaining launch work.

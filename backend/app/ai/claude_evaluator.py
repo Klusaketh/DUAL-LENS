@@ -6,9 +6,7 @@ Checked against https://platform.claude.com/docs/en/build-with-claude/structured
 - No temperature: the current API version rejects it on every Claude model.
 """
 
-from typing import Any
-
-import anthropic
+from typing import TYPE_CHECKING, Any
 
 from app.ai.base import BaseEvaluator, ProviderCallError, ProviderReply, status_error
 from app.ai.input_package import EvaluationInputPackage
@@ -16,11 +14,19 @@ from app.ai.prompts import build_messages
 from app.ai.schemas import provider_json_schema
 from app.models.enums import AIProvider
 
+if TYPE_CHECKING:
+    import anthropic
+
+# The SDK is imported only when a real request is made: mock mode and most tests
+# do not need it.
+
 
 class ClaudeEvaluator(BaseEvaluator):
     provider = AIProvider.ANTHROPIC
 
-    def _make_client(self) -> anthropic.AsyncAnthropic:
+    def _make_client(self) -> "anthropic.AsyncAnthropic":
+        import anthropic
+
         # max_retries=0: the base class does the retries, so that they are counted and stored.
         return anthropic.AsyncAnthropic(
             api_key=self.settings.api_key, timeout=self.settings.timeout_seconds, max_retries=0
@@ -37,6 +43,8 @@ class ClaudeEvaluator(BaseEvaluator):
         }
 
     async def _call_provider(self, package: EvaluationInputPackage) -> ProviderReply:
+        import anthropic
+
         try:
             async with self._make_client() as client:
                 response = await client.messages.create(**self._build_request(package))

@@ -6,7 +6,7 @@
 | Document version | 0.2 |
 | Date | 2026-12-04 |
 | Database | Supabase PostgreSQL |
-| Status | **Used by the prototype on SQLite** (through SQLAlchemy). The SQL migrations for Supabase are not written yet. Section 9 lists the differences. |
+| Status | **Used by the prototype on SQLite** (through SQLAlchemy). The PostgreSQL migrations exist since 2026-12-15 (Phase 2 slice 2.1, section 8) and are tested on a local PostgreSQL 17; they are not yet applied to a Supabase project. Section 9 lists the differences. |
 
 ---
 
@@ -530,21 +530,28 @@ RLS is **enabled on every table**. The FastAPI backend connects with a privilege
 
 No user role has UPDATE/DELETE on evaluations, verification_results, final_results or audit_logs.
 
-## 8. Planned migrations (Phase 2, after approval)
+## 8. Migrations (Phase 2 slice 2.1, written 2026-12-15)
+
+Folder `supabase/migrations/`. Applied in name order by `python -m app.database.migrate` (from `backend/`), which records each file and a SHA-256 of its content in `schema_migrations` and refuses a file that was changed after it ran.
 
 | File | Contents |
 |---|---|
-| `0001_extensions_and_enums.sql` | `pgcrypto`, all enum types |
-| `0002_core_tables.sql` | users, hackathons, evaluators, teams, members |
-| `0003_rubrics.sql` | rubrics, criteria, immutability triggers |
+| `0001_extensions_and_enums.sql` | all enum types; trigger functions `refuse_change()` and `set_updated_at()`. No extension needed: `gen_random_uuid()` is built into PostgreSQL 13+ |
+| `0002_core_tables.sql` | users, prototype_credentials, hackathons, evaluators, teams, members; team-hackathon trigger |
+| `0003_rubrics.sql` | rubrics, criteria, immutability triggers, "criteria add up to the total" check on approval |
 | `0004_submissions.sql` | submissions, files, segments |
-| `0005_evaluations.sql` | jobs, evaluations, criterion scores, evidence |
-| `0006_verification_and_review.sql` | verification results, manual reviews, scores, final results |
-| `0007_audit.sql` | audit log, hash trigger, append-only rules |
-| `0008_rls_policies.sql` | RLS policies |
-| `seed.sql` | demo admin/organizer/evaluator/student, one hackathon, example rubric (Innovation 20, Technical Implementation 25, Problem Relevance 20, Usability 15, Presentation 10, Impact 10) |
+| `0005_evaluations.sql` | jobs, evaluations, criterion scores, evidence; frozen and append-only triggers |
+| `0006_verification_and_review.sql` | verification results, manual reviews, scores, final results; append-only and frozen triggers, human score ≤ maximum |
+| `0007_audit.sql` | audit log, append-only triggers (the hash is calculated in Python, see section 9) |
+| `0008_rls_policies.sql` | RLS on every table, **no policies yet**; privileges of Supabase's `anon` and `authenticated` roles revoked |
+| `0009_registration_and_submission_fields.sql` | Slices 2.3 and 2.5: `hackathons.registration_deadline` (nullable, CHECK ≤ `submission_deadline`); `submissions.problem_statement`, `proposed_solution` (text), `tech_stack` (varchar 500), all nullable; `submission_files.category` (`presentation`, `documentation`, `supporting`; default `supporting`) |
 
-Plain SQL migrations are approved (OD-03), but these files do **not exist yet**.
+Differences from the earlier plan:
+- Numeric CHECK constraints compare `NUMERIC` directly (no casts); the SQLite models still cast because SQLite stores these numbers as text.
+- Append-only tables also refuse `TRUNCATE`, which skips row triggers.
+- `audit_logs.sequence_no` is `bigint` without identity: the backend assigns it under an advisory lock so the hash chain has no gaps.
+- No `seed.sql`: `python -m app.seed --demo` works on PostgreSQL too.
+- The read policies of section 7 need `users.id = auth.uid()` and come with Supabase Auth (slice 2.2). Until then RLS denies every direct access; the backend owns the tables and is not affected.
 
 ---
 

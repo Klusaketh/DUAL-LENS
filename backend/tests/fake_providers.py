@@ -8,9 +8,7 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-import anthropic
 import httpx2
-import openai
 import pytest
 
 from app.ai.claude_evaluator import ClaudeEvaluator
@@ -81,6 +79,9 @@ class FakeServer:
 
 def install(monkeypatch: pytest.MonkeyPatch) -> tuple[FakeServer, FakeServer]:
     """Connect both adapters to fake servers. Returns (OpenAI server, Anthropic server)."""
+    import anthropic
+    import openai
+
     server_a, server_b = FakeServer(), FakeServer()
     monkeypatch.setattr(
         OpenAIEvaluator, "_make_client",

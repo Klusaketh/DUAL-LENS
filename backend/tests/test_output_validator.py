@@ -174,3 +174,17 @@ def test_quote_must_come_from_the_cited_file() -> None:
     pages = ("The sensor boards publish one reading every ten seconds.",)
     assert not find("The sensor boards publish one reading", pages, source_file="other.pdf")
     assert find("The sensor boards publish one reading", pages, source_file="REPORT.PDF")
+
+
+def test_zero_without_quote_is_valid_but_requires_review():
+    from tests.helpers import good_output, make_package, provider_result
+    from app.services.output_validator import validate
+    from app.models.enums import AIProvider
+
+    package = make_package()
+    output = good_output(package)
+    output["total_score"] -= output["criteria"][0]["score"]
+    output["criteria"][0].update(score=0, evidence=[])
+    outcome = validate(provider_result(output), package, AIProvider.OPENAI)
+    assert outcome.valid, outcome.errors
+    assert not outcome.criteria[0].evidence

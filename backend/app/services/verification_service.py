@@ -8,6 +8,7 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.models.submission import RepositorySnapshot
 from app.models import Evaluation, EvaluationJob, FinalResult, ManualReview, VerificationResult
 from app.models.enums import AIProvider, FinalSource, JobStatus, SubmissionStatus, VerificationDecision
 from app.services import audit_service, scoring_engine, verification_engine
@@ -25,6 +26,9 @@ def _snapshot(evaluation: Evaluation | None) -> EvalSnapshot | None:
         rubric_id=evaluation.rubric_id,
         input_package_hash=evaluation.input_package_hash,
         calculated_total=evaluation.calculated_total,
+        insufficient_evidence=evaluation.status.value == "valid" and any(
+            not row.evidence for row in evaluation.criterion_scores
+        ),
         criteria=tuple(
             CriterionSnapshot(row.criterion.criterion_key, row.score, row.max_score)
             for row in sorted(evaluation.criterion_scores, key=lambda row: row.criterion.display_order)
@@ -37,6 +41,7 @@ def verify_and_route(db: Session, job: EvaluationJob, *, interrupted: bool = Fal
     by_provider = {evaluation.provider: evaluation for evaluation in job.evaluations}
     evaluation_a = by_provider.get(AIProvider.OPENAI)
     evaluation_b = by_provider.get(AIProvider.ANTHROPIC)
+    snapshot = db.get(RepositorySnapshot, job.submission_id)
     outcome = verification_engine.verify(
         _snapshot(evaluation_a),
         _snapshot(evaluation_b),
@@ -44,6 +49,7 @@ def verify_and_route(db: Session, job: EvaluationJob, *, interrupted: bool = Fal
             rubric_id=job.rubric_id,
             input_package_hash=job.input_package_hash,
             injection_suspected=bool(job.injection_findings),
+            repository_unverified=bool(job.submission.github_url and not (snapshot and snapshot.sources)),
             interrupted=interrupted,
         ),
         get_settings().score_threshold,

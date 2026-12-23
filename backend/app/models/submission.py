@@ -5,7 +5,7 @@ from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, UniqueC
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base, CreatedAt, UpdatedAt
-from app.database.types import UtcDateTime, enum_type
+from app.database.types import JsonType, UtcDateTime, enum_type
 from app.models.enums import ExtractionStatus, SubmissionStatus
 from app.models.hackathon import Hackathon, Team
 
@@ -28,6 +28,9 @@ class Submission(CreatedAt, UpdatedAt, Base):
     github_url: Mapped[str | None] = mapped_column(String(500))
     demo_url: Mapped[str | None] = mapped_column(String(500))
     additional_info: Mapped[str | None] = mapped_column(Text)
+    problem_statement: Mapped[str | None] = mapped_column(Text)
+    proposed_solution: Mapped[str | None] = mapped_column(Text)
+    tech_stack: Mapped[str | None] = mapped_column(String(500))
     # Change only through services/state_machine.py.
     status: Mapped[SubmissionStatus] = mapped_column(
         enum_type(SubmissionStatus, "submission_status"), default=SubmissionStatus.DRAFT
@@ -49,6 +52,7 @@ class SubmissionFile(CreatedAt, Base):
     __table_args__ = (
         CheckConstraint("size_bytes <= 15728640", name="max_15_mb"),
         CheckConstraint("length(sha256) = 64", name="sha256_length"),
+        CheckConstraint("category IN ('presentation', 'documentation', 'supporting')", name="category"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -65,6 +69,7 @@ class SubmissionFile(CreatedAt, Base):
     page_count: Mapped[int | None]
     uploaded_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     is_active: Mapped[bool] = mapped_column(default=True)
+    category: Mapped[str] = mapped_column(String(20), default="supporting")
 
     segments: Mapped[list["DocumentSegment"]] = relationship(order_by="DocumentSegment.position")
 
@@ -83,3 +88,18 @@ class DocumentSegment(CreatedAt, Base):
     segment_number: Mapped[int]
     position: Mapped[int]  # reading order inside the file
     content: Mapped[str] = mapped_column(Text)
+
+
+class RepositorySnapshot(CreatedAt, Base):
+    __tablename__ = "repository_snapshots"
+    submission_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("submissions.id"), primary_key=True)
+    revision: Mapped[str | None] = mapped_column(String(40))
+    sources: Mapped[dict] = mapped_column(JsonType)
+    demo_reachable: Mapped[bool | None]
+
+
+class Appeal(CreatedAt, Base):
+    __tablename__ = "appeals"
+    submission_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("submissions.id"), primary_key=True)
+    reason: Mapped[str] = mapped_column(Text)
+    response: Mapped[str | None] = mapped_column(Text)

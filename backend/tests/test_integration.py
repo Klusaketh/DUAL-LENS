@@ -412,6 +412,6 @@ def test_only_one_review_and_one_result_exist_per_submission(world: World) -> No
         copied = {name: getattr(first, name) for name in (
             "source", "final_score", "aggregation_method", "manual_review_id", "finalized_by", "finalized_at")}
         db.add(FinalResult(submission_id=submission_id, **copied))
-        with pytest.raises(Exception, match="UNIQUE constraint failed: final_results.submission_id"):
+        with pytest.raises(Exception, match="UNIQUE constraint failed: final_results.submission_id|uq_final_results_submission_id"):
             db.flush()
     assert count(ManualReview) == 1

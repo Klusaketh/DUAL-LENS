@@ -1,7 +1,8 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useAuth } from "@/lib/auth";
+import { useEffect, useState, type FormEvent } from "react";
 import { Alert, Button, Field, inputStyle } from "@/components/ui";
 import { WeightBar } from "@/dashboard/WeightBar";
 import { api } from "@/lib/api";
@@ -39,6 +40,29 @@ export function RubricEditor({ hackathonId, draft, startFrom, onSaved, onCancel 
   const [rows, setRows] = useState<Row[]>(
     () => startFrom?.criteria.map((item) => ({ ...item, max_score: score(item.max_score) })) ?? [emptyRow()],
   );
+  const { user } = useAuth();
+  const cacheKey = ["rubric", user?.id, hackathonId, draft?.id ?? "new", startFrom?.updated_at].join("/");
+  const [initialized, setInitialized] = useState(false);
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    try {
+      const stored = sessionStorage.getItem(cacheKey);
+      if (stored) {
+        const saved = JSON.parse(stored);
+        if (Array.isArray(saved.rows) && typeof saved.title === "string") {
+          setTitle(saved.title);
+          setRows(saved.rows);
+          setNotice("Recovered a draft from this tab.");
+        }
+      }
+    } catch { setNotice("Local recovery unavailable."); }
+    setInitialized(true);
+  }, [cacheKey]);
+  useEffect(() => {
+    if (!initialized) return;
+    try { sessionStorage.setItem(cacheKey, JSON.stringify({title, rows})); }
+    catch { setNotice("Local recovery unavailable."); }
+  }, [cacheKey, initialized, title, rows]);
   const total = sumScores(rows.map((row) => row.max_score));
   const change = (id: string, name: keyof Row, value: string) =>
     setRows(rows.map((row) => (row.id === id ? { ...row, [name]: value } : row)));
@@ -56,14 +80,21 @@ export function RubricEditor({ hackathonId, draft, startFrom, onSaved, onCancel 
       })),
     };
     void run(async () => {
-      if (draft) await api.patch(`/rubrics/${draft.id}`, body);
+      if (draft) await api.patch(`/rubrics/${draft.id}`, body, draft.updated_at);
       else await api.post(`/hackathons/${hackathonId}/rubrics`, body);
+      sessionStorage.removeItem(cacheKey);
       await onSaved();
     });
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5">
+    <form onSubmit={submit} className="space-y-5" onKeyDown={event => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (!busy) event.currentTarget.requestSubmit();
+      }
+    }}>
+      <p className="text-xs text-muted">{notice || "Draft kept in this tab. Save to share changes."}</p>
       <Field label="Rubric title">
         <input className={inputStyle} required value={title} onChange={(event) => setTitle(event.target.value)} />
       </Field>

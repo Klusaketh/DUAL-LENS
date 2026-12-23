@@ -16,6 +16,7 @@ const report = (submissions: ReportRow[], changes: Partial<HackathonReport> = {}
 const hackathon = (changes: Partial<Hackathon> = {}): Hackathon => ({
   id: "h", title: "Demo", description: null, problem_statement: "", submission_deadline: "", status: "closed",
   results_released_at: null, submissions_open: false, created_at: "",
+  registration_deadline: null, registration_open: false,
   active_rubric: { id: "r", version: 1, title: "Rubric", content_hash: "x" }, ...changes,
 });
 

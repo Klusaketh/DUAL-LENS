@@ -1,9 +1,11 @@
 "use client";
 
 import { Lightbulb, Plus, type LucideIcon } from "lucide-react";
+import { Appeal } from "@/dashboard/EventInsights";
 import { Alert, Loading } from "@/components/ui";
 import { score } from "@/lib/format";
-import { useApi } from "@/lib/hooks";
+import { api } from "@/lib/api";
+import { useAction, useApi } from "@/lib/hooks";
 import type { StudentReport } from "@/types/api";
 
 function List({ icon: Icon, title, items }: { icon: LucideIcon; title: string; items: string[] }) {
@@ -24,6 +26,7 @@ function List({ icon: Icon, title, items }: { icon: LucideIcon; title: string; i
 
 /** Shown only after the organizer has released the results. */
 export function StudentResult({ submissionId }: { submissionId: string }) {
+  const certificate = useAction();
   const { data: report, error } = useApi<StudentReport>(`/reports/submissions/${submissionId}`);
   if (!report) return error ? <Alert look="info">{error}</Alert> : <Loading />;
   return (
@@ -55,6 +58,16 @@ export function StudentResult({ submissionId }: { submissionId: string }) {
       <p className="mt-5 text-xs text-muted">
         Feedback texts are AI-generated. Every score was checked by fixed rules or decided by a human evaluator.
       </p>
+      <button className="mt-4 text-sm text-brand print:hidden" onClick={() => window.print()}>Print or save as PDF</button>
+      <div className="mt-4 space-y-2 print:hidden">
+        <p className="text-xs text-muted">Anyone with this certificate link can verify your profile name, organization, event and issue date. Check your profile name before creating it.</p>
+        <button disabled={certificate.busy} className="text-sm font-medium text-brand" onClick={() => certificate.run(async () => {
+          const result = await api.post<{id:string}>("/reports/submissions/"+submissionId+"/certificate");
+          location.assign("/certificates/"+result.id);
+        })}>Create or open participation certificate</button>
+        <Alert>{certificate.error}</Alert>
+      </div>
+      <Appeal id={submissionId} />
     </section>
   );
 }

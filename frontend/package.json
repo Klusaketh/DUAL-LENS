@@ -11,6 +11,7 @@
     "test": "node --test \"evaluations/*.test.ts\" \"dashboard/*.test.ts\" \"lib/*.test.ts\""
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
     "geist": "1.9.2",
     "lucide-react": "1.87.0",
     "motion": "15.0.1",

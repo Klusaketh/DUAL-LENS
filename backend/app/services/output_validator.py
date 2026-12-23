@@ -226,7 +226,7 @@ def _check_score(outcome: ValidationOutcome, result: CriterionResult, maximum: D
 def _check_evidence(
     outcome: ValidationOutcome, result: CriterionResult, checker: EvidenceChecker
 ) -> list[EvidenceCheck]:
-    if not result.evidence:
+    if not result.evidence and result.score != 0:
         outcome.add_error("EVIDENCE_MISSING", result.criterion_id, "No quote was given for this criterion.")
     checks = [checker.check(item) for item in result.evidence]
     for check in checks:

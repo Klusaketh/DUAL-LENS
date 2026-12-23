@@ -4,7 +4,7 @@ import Link from "next/link";
 import { LogoMark } from "@/components/Logo";
 import { MockBanner } from "@/components/Shell";
 import { BrandPanel } from "@/login/BrandPanel";
-import { LoginForm } from "@/login/LoginForm";
+import { AccountForm } from "@/login/AccountForm";
 import { delay } from "@/site/nav";
 
 export const metadata: Metadata = { title: "Log in" };
@@ -28,7 +28,7 @@ export default function LoginPage() {
             <div className="fade-up rounded-2xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgb(23_25_29/0.04),0_24px_60px_rgb(23_25_29/0.07)] sm:p-8" style={delay(150)}>
               <h1 className="text-[1.375rem] font-semibold tracking-tight">Welcome back</h1>
               <p className="mb-7 mt-1 text-sm text-muted">Sign in to your hackathon evaluation platform.</p>
-              <LoginForm />
+              <AccountForm />
             </div>
           </div>
         </div>

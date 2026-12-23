@@ -58,6 +58,7 @@ def _ensure_draft(rubric: Rubric) -> None:
 
 def update_rubric(db: Session, organizer: User, rubric: Rubric, data: RubricIn) -> Rubric:
     _ensure_draft(rubric)
+    rubric.updated_at = utc_now()
     rubric.title = data.title
     rubric.criteria.clear()
     db.flush()  # remove the old criteria first, so that keys can be used again

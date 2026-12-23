@@ -44,7 +44,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   return (
     <MotionConfig reducedMotion="user">
-      {user && !PUBLIC_PAGES.includes(path) ? <AppFrame user={user} path={path}>{children}</AppFrame> : <main>{children}</main>}
+      {user && !path.startsWith("/certificates/") && !PUBLIC_PAGES.includes(path) ? <AppFrame user={user} path={path}>{children}</AppFrame> : <main>{children}</main>}
     </MotionConfig>
   );
 }

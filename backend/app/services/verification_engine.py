@@ -12,7 +12,7 @@ from uuid import UUID
 
 from app.models.enums import AIProvider, EvaluationStatus, VerificationDecision
 
-ENGINE_VERSION = "1.0.0"
+ENGINE_VERSION = "1.1.0"
 THRESHOLD = Decimal("5")
 CRITERION_FLAG_SHARE = Decimal("0.25")  # OD-09
 
@@ -34,12 +34,14 @@ class EvalSnapshot:
     input_package_hash: str
     calculated_total: Decimal | None
     criteria: tuple[CriterionSnapshot, ...] = ()
+    insufficient_evidence: bool = False
 
 
 @dataclass(frozen=True)
 class JobSnapshot:
     rubric_id: UUID
     input_package_hash: str
+    repository_unverified: bool = False
     injection_suspected: bool = False
     interrupted: bool = False  # the server stopped during the job
 
@@ -92,6 +94,10 @@ def verify(
         criterion_differences = compare_criteria(eval_a.criteria, eval_b.criteria)
         if difference > threshold:
             reasons.append("SCORE_DIFFERENCE_EXCEEDS_THRESHOLD")
+    if any(item and item.insufficient_evidence for item in (eval_a, eval_b)):
+        reasons.append("INSUFFICIENT_EVIDENCE")
+    if job.repository_unverified:
+        reasons.append("REPOSITORY_UNVERIFIED")
     if job.injection_suspected:
         reasons.append("SUSPECTED_PROMPT_INJECTION")
     if job.interrupted:

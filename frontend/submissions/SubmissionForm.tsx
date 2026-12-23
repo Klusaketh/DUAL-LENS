@@ -21,6 +21,9 @@ export function SubmissionForm({ hackathonId, submission, onChange }: {
     github_url: submission?.github_url ?? "",
     demo_url: submission?.demo_url ?? "",
     additional_info: submission?.additional_info ?? "",
+    problem_statement: submission?.problem_statement ?? "",
+    proposed_solution: submission?.proposed_solution ?? "",
+    tech_stack: submission?.tech_stack ?? "",
   });
 
   const bind = (name: keyof typeof values) => ({
@@ -47,6 +50,15 @@ export function SubmissionForm({ hackathonId, submission, onChange }: {
       <Field label="Project name"><input {...bind("project_title")} required minLength={3} maxLength={200} /></Field>
       <Field label="Description" hint="What does the project do, and how? Up to 5000 characters.">
         <textarea {...bind("project_description")} rows={4} required maxLength={5000} />
+      </Field>
+      <Field label="Problem you address (optional)" hint="Which problem does your project solve, and for whom?">
+        <textarea {...bind("problem_statement")} rows={3} maxLength={5000} />
+      </Field>
+      <Field label="Proposed solution (optional)" hint="How does your project solve it?">
+        <textarea {...bind("proposed_solution")} rows={3} maxLength={5000} />
+      </Field>
+      <Field label="Tech stack (optional)" hint="For example: Python, FastAPI, React, PostgreSQL">
+        <input {...bind("tech_stack")} maxLength={500} />
       </Field>
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="GitHub URL (optional)" hint="Must start with https://. Links are not scored automatically.">

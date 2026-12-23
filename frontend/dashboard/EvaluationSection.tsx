@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/Dialog";
 import { ErrorState } from "@/components/ErrorState";
 import { Alert, Badge, Button, ButtonLink, Card, Empty, linkStyle, Loading, Table } from "@/components/ui";
+import { EventInsights } from "./EventInsights";
 import { DifferenceCell } from "@/dashboard/ScoreCells";
 import { StatusDistribution } from "@/dashboard/StatusDistribution";
 import { api } from "@/lib/api";
@@ -20,6 +21,7 @@ export function EvaluationSection({ hackathon, onChange }: { hackathon: Hackatho
   const { data: report, error, failure, reload } = useApi<HackathonReport>(path, (data) =>
     data.evaluating + data.awaiting_verification > 0 ? 1500 : active || hackathon.submissions_open);
   const { busy, error: actionError, run } = useAction();
+  const [snapshot, setSnapshot] = useState("");
   const [releasing, setReleasing] = useState(false);
   const requestKey = useRef<string | null>(null);
 
@@ -45,7 +47,9 @@ export function EvaluationSection({ hackathon, onChange }: { hackathon: Hackatho
 
   return (
     <>
+      <EventInsights report={report} key={running+"-"+unfinished} />
       <Alert>{releasing ? null : actionError ?? error}</Alert>
+      {snapshot && <Alert look="info">{snapshot}</Alert>}
       {hackathon.results_released_at && <Alert look="success">The results are released. Students can see them.</Alert>}
       {running > 0 && (
         <p role="status" className="flex items-center gap-2 rounded-lg border border-brand/15 bg-accent px-3.5 py-2.5 text-sm text-brand-ink">
@@ -94,6 +98,15 @@ export function EvaluationSection({ hackathon, onChange }: { hackathon: Hackatho
                 <tr key={row.submission_id}>
                   <td className="min-w-48">
                     <Link className={linkStyle} href={`/submissions/${row.submission_id}`}>{row.project_title}</Link>
+                  {canStart && row.status === "awaiting_evaluations" && (
+                    <Button look="secondary" size="sm" disabled={busy} onClick={() => run(async () => {
+                      setSnapshot("");
+                      const info = await api.post<{revision:string|null;files:number;demo:boolean|null}>(
+                        "/submissions/" + row.submission_id + "/snapshot");
+                      const demo = info.demo === null ? "No demo" : info.demo ? "Demo reachable" : "Demo reachability unconfirmed";
+                      setSnapshot([row.project_title, info.revision?.slice(0, 10), info.files + " source files", demo].filter(Boolean).join(" · "));
+                    })}>Capture links</Button>
+                  )}
                     <p className="text-xs text-muted">{row.team_name}</p>
                   </td>
                   <td><Badge status={row.status} /></td>

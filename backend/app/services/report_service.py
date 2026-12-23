@@ -128,3 +128,51 @@ def student_report(db: Session, submission: Submission) -> StudentReport:
         strengths=list(dict.fromkeys(text for evaluation in valid for text in evaluation.strengths)),
         recommendations=list(dict.fromkeys(text for evaluation in valid for text in evaluation.recommendations)),
     )
+
+
+def estimate_usd(provider: str, model: str, incoming: int | None, outgoing: int | None) -> str | None:
+    from app.config import get_settings
+
+    prices = get_settings().model_prices_usd.get(f"{provider}:{model}")
+    if not prices or incoming is None or outgoing is None or model.startswith("mock-"):
+        return None
+    if any(not rate.is_finite() or rate < 0 for rate in prices):
+        return None
+    total = (incoming * prices[0] + outgoing * prices[1]) / Decimal(1000000)
+    return f"{total:.6f}"
+
+
+def event_metrics(db: Session, hackathon: Hackathon) -> dict:
+    """Agreement uses comparable latest pairs. Usage includes previous attempts."""
+    from app.models.submission import Appeal
+    from app.models import VerificationResult
+
+    pairs = {}
+    for row in db.scalars(select(VerificationResult).join(Submission)
+                          .where(Submission.hackathon_id == hackathon.id)
+                          .order_by(VerificationResult.created_at)):
+        pairs[row.submission_id] = row
+    comparable = [row for row in pairs.values() if row.difference is not None]
+    agreed = sum(row.difference <= row.threshold for row in comparable)
+    usage = db.execute(
+        select(Evaluation.provider, Evaluation.model_id, func.count(Evaluation.id),
+               func.count(Evaluation.input_tokens), func.count(Evaluation.output_tokens),
+               func.sum(Evaluation.input_tokens),
+               func.sum(Evaluation.output_tokens), func.avg(Evaluation.latency_ms))
+        .join(Submission, Submission.id == Evaluation.submission_id)
+        .where(Submission.hackathon_id == hackathon.id).group_by(Evaluation.provider, Evaluation.model_id)
+    )
+    appeals = db.execute(select(Appeal, Submission).join(Submission)
+                         .where(Submission.hackathon_id == hackathon.id, Appeal.response.is_(None)))
+    return {
+        "comparable": len(comparable), "agreed": agreed,
+        "agreement_percent": display_score(Decimal(agreed * 100) / len(comparable)) if comparable else None,
+        "flags": dict(Counter(reason for row in pairs.values() for reason in row.reasons)),
+        "models": [{"provider": provider, "model": model, "attempts": count,
+                    "input": incoming if n_in == count else None, "output": outgoing if n_out == count else None,
+                    "estimated_usd": estimate_usd(provider.value, model, incoming, outgoing)
+                    if n_in == n_out == count else None,
+                    "average_ms": int(latency) if latency is not None else None}
+                   for provider, model, count, n_in, n_out, incoming, outgoing, latency in usage],
+        "appeals": [{"id": item.id, "title": item.project_title, "reason": appeal.reason} for appeal, item in appeals],
+    }

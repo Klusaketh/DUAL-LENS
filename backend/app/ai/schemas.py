@@ -27,7 +27,7 @@ class CriterionResult(StrictModel):
     score: JsonNumber = Field(description="Between 0 and maximum_score, in steps of 0.5")
     maximum_score: JsonNumber = Field(description="Maximum score copied from the rubric")
     # No min_length here: a missing quote gets its own error code (EVIDENCE_MISSING).
-    evidence: list[EvidenceItem] = Field(description="At least one quote that supports the score")
+    evidence: list[EvidenceItem] = Field(description="Supporting quotes, empty only for zero with insufficient evidence")
     feedback: str = Field(min_length=1, description="Why this score was given")
 
 

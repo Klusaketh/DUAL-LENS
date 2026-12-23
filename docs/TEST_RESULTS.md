@@ -1,5 +1,15 @@
 # Dual Lens — Test Results
 
+## Pilot features
+
+Participation certificate checkpoint on local PostgreSQL passed 46 tests across appeals, schema and verification. SQLite passed 31 tests across appeals, cost guard and verification after adding per-model estimates. Frontend passed 26 unit tests.
+
+## Product preview verification
+
+At the earlier PostgreSQL checkpoint 321 tests passed. A subsequent PostgreSQL selection including workspaces, storage mocks, evidence, appeals, draft conflicts, queue handling and verification passed 38 tests. The final SQLite run passed 310 and skipped 16 PostgreSQL-only tests. The full PostgreSQL suite has not been repeated after all changes.
+
+Frontend type checking and all 26 unit tests passed. Two files with invalid text encoding prevented the first production build. Converting them to UTF-8 resolved the issue and the build generated 18 static pages. The preview login returned HTTP 200 and backend health reported mock mode and a healthy database. The browser workflows and external services remain unverified.
+
 This file contains only tests that were really run.
 
 ## 1. Automated backend tests
@@ -25,6 +35,63 @@ This file contains only tests that were really run.
 | **Total** | **281** | |
 
 The mandatory case A=80, B=85 (difference exactly 5) is tested three times: in the pure rule (TC-VER-03), through the whole API (TC-INT-01) and with the demo data. Result each time: finalized automatically with 82.5.
+
+### 1.1 Phase 2 on PostgreSQL and SQLite: final run (2026-12-16)
+
+| Item | Value |
+|---|---|
+| Date | 2026-12-16 |
+| Environment | Windows 11, Python 3.11.9, PostgreSQL 17.12 (local), psycopg 3.3.10 (pure-Python mode), mocked AI providers |
+| Code | Slices 2.1, 2.3 and 2.5, migrations 0001 … 0009 |
+
+| Run | Result |
+|---|---|
+| SQLite: `python -m pytest` | **293 passed, 16 skipped** (the PostgreSQL-only tests) in 151 s |
+| PostgreSQL: same command with `TEST_DATABASE_URL=postgresql+psycopg://postgres@localhost:5432/postgres` | **309 passed** in 283 s |
+| Frontend: `npx tsc --noEmit` and `npm test` | type check clean, **26 passed** |
+
+309 = the 281 earlier tests + 16 PostgreSQL schema tests + 12 new tests in `test_phase2.py` (registration deadline, member removal, new fields, prompt, injection scan, file categories, team history). `jiter` loaded again on 2026-12-16 (Smart App Control still on), so the AI adapter tests ran too. The new screens (Teams tab, file category, team history, new fields) were type-checked but **not yet checked by eye in a browser**.
+
+### 1.2 Phase 2 slice 2.1: first PostgreSQL run (2026-12-15)
+
+| Item | Value |
+|---|---|
+| Date | 2026-12-15 |
+| Environment | Windows 11, Python 3.11.9, PostgreSQL 17.12 (local), psycopg 3.3.10 in pure-Python mode, mocked AI providers |
+| Command | `python -m pytest` in `backend/`, with and without `TEST_DATABASE_URL=postgresql+psycopg://postgres@localhost:5432/postgres` |
+
+**Blocked on this computer.** Windows Smart App Control is on and refuses to load `jiter` (a compiled part of the `openai` and `anthropic` SDKs): *"An Application Control policy has blocked this file."* On 2026-12-05 the same file loaded and all 281 tests passed. Every test that starts the web app or imports an AI SDK therefore cannot run here, on SQLite **or** PostgreSQL. The policy was not bypassed. The compiled `psycopg-binary` is blocked too; psycopg's pure-Python mode with the signed `libpq.dll` of PostgreSQL works.
+
+| Run | Passed | Skipped | Could not run (jiter blocked) |
+|---|---|---|---|
+| SQLite | 139 | 16 (PostgreSQL-only tests) | 41 tests, plus `test_ai_adapters.py`, `test_integration.py`, `test_security.py` not collected |
+| PostgreSQL | **155** (139 + 16) | 0 | the same 41 tests and 3 files |
+
+Every one of the 41 errors on PostgreSQL is the same `ImportError` for `jiter`; none is a database error. The full 281 + 16 tests on PostgreSQL still have to be run once `jiter` can load.
+
+New PostgreSQL-only tests (`tests/test_postgres_schema.py`), all passed:
+
+```
+test_migrations_create_exactly_the_tables_and_columns_of_the_models PASSED
+test_constraint_and_index_names_match_the_models PASSED
+test_every_table_has_row_level_security PASSED
+test_a_role_without_policies_sees_and_changes_nothing PASSED
+test_audit_log_is_append_only PASSED
+test_approved_rubric_and_its_criteria_cannot_change PASSED
+test_approved_rubric_can_be_archived_unchanged PASSED
+test_rubric_is_approved_only_when_the_criteria_add_up PASSED
+test_draft_rubric_can_be_deleted_with_its_criteria PASSED
+test_team_member_must_be_in_the_hackathon_of_the_team PASSED
+test_database_accepts_a_difference_of_exactly_5_and_refuses_more PASSED
+test_finished_evaluation_cannot_change_or_disappear PASSED
+test_criterion_score_above_its_maximum_is_refused PASSED
+test_final_result_is_exact_written_once_and_never_changed PASSED
+test_human_review_scores_and_finalized_reviews_are_protected PASSED
+test_runner_skips_applied_migrations_and_refuses_edited_ones PASSED
+16 passed in 14.35s
+```
+
+Also checked by hand on a scratch database: `python -m app.database.migrate` applied 0001 … 0008, a second run printed "The database is up to date", 21 tables with RLS on, 35 triggers; `python -m app.seed --demo` filled it with both demo hackathons and 12 submissions without an error.
 
 ## 2. Check in a real browser
 
@@ -451,3 +518,4 @@ tests/test_verification_engine.py::test_rule_holds_for_every_possible_pair_of_to
 ```
 
 </details>
+Latest PostgreSQL run passed 10 tests across appeals and workspaces. The production frontend build passed with the certificate route included.

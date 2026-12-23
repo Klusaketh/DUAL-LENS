@@ -1,5 +1,6 @@
 "use client";
 
+import { Workspaces } from "@/dashboard/Workspaces";
 import { LogOut } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Alert, Badge, Button, Card, Field, inputStyle, PageHeader, Skeleton } from "@/components/ui";
@@ -16,7 +17,7 @@ export default function SettingsPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           <Profile />
-          <Session />
+          <Workspaces /><Session />
         </div>
         <SystemStatus />
       </div>

@@ -15,6 +15,10 @@ lxml==6.0.2  # used by python-docx and python-pptx
 python-pptx==1.0.2
 RapidFuzz==3.14.7
 
+# PostgreSQL driver (Phase 2). Where the compiled part cannot load, psycopg falls back
+# to pure Python and needs libpq.dll from the PostgreSQL installation on PATH.
+psycopg[binary]==3.3.10
+
 # AI providers (only called when AI_MODE=real)
 openai==3.63.0
 anthropic==2.17.0

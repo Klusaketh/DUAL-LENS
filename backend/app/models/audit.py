@@ -1,7 +1,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Uuid
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base, CreatedAt
@@ -19,7 +19,7 @@ class AuditLog(CreatedAt, Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    sequence_no: Mapped[int] = mapped_column(unique=True)
+    sequence_no: Mapped[int] = mapped_column(BigInteger, unique=True)
     actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     actor_type: Mapped[str] = mapped_column(String(10))
     action: Mapped[str] = mapped_column(String(60))

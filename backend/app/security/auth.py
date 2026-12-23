@@ -75,7 +75,18 @@ def get_current_user(
 ) -> User:
     if credentials is None:
         raise AuthenticationError("Please log in.")
-    user = db.get(User, decode_token(credentials.credentials))
+    if get_settings().auth_mode == "supabase":
+        from app.security.hosted import verified_identity
+
+        user_id, email = verified_identity(credentials)
+        user = db.get(User, user_id)
+        if user is None:
+            from app.utils.errors import PermissionDeniedError
+            raise PermissionDeniedError("Complete your student profile.", code="PROFILE_REQUIRED")
+        if user.email != email:
+            raise AuthenticationError("Account email has changed.")
+    else:
+        user = db.get(User, decode_token(credentials.credentials))
     if user is None or not user.is_active:
         raise AuthenticationError("This account is not active.")
     return user

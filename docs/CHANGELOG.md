@@ -1,8 +1,47 @@
 # Changelog
 
+## Pilot features
+
+Added workspace event linking, opt-in participation certificates, printable verification pages, per-model cost estimates and hosted startup checks.
+
+## Product preview
+
+- Added student profiles, hosted auth and storage options, workspace requests, approval and judge invitations.
+- Added bounded source snapshots, masked text, BM25 retrieval, missing evidence review and source inspection.
+- Added event metrics, ranked results, advisory similarity, appeals and rubric draft recovery.
+- Added worker mode, SQLite compatibility columns, isolated PostgreSQL test templates and CI configuration.
+- See PRODUCT_PREVIEW.md for launch gaps.
+
 All notable changes to Dual Lens (Team Deep Spark).
 
 ## [Unreleased]
+
+### Added — Phase 2 slices 2.3 and 2.5 (2026-12-16)
+- **Registration deadline** (2.3): optional per hackathon, never after the submission deadline. Teams are created and members added until then; projects can still be submitted until the submission deadline. Without one, teams form until the submission deadline, as before.
+- **Organizer manages teams** (2.3): new "Teams" tab on the organizer's hackathon page with every team, its members and the state of its project. Before the registration deadline the organizer can remove a member (with a confirmation), but never the leader and never after the team has submitted. Recorded as `TEAM_MEMBER_REMOVED`.
+- **New project fields** (2.5): problem addressed, proposed solution, tech stack. Optional, locked after submitting like the rest. Both AI evaluators receive them inside the student-written part of the prompt (rule 10: data, not instructions), and the prompt-injection scan covers them. The prompt version changes with the template.
+- **File categories** (2.5): presentation, documentation or supporting material, chosen before the upload and changeable while the project is a draft.
+- **Team history** (2.5): students see what their team did (team, members, draft, files, submit, reopen), newest first. Evaluation, verification and review events are never shown.
+- 2.4 (criterion weight) needed no change: the rubric table already shows each criterion's share as a bar and a percentage.
+- Migration `0009_registration_and_submission_fields.sql`; 12 new tests in `tests/test_phase2.py`; API specification updated.
+
+### Changed — AI SDKs load only when needed (2026-12-16)
+- `openai` and `anthropic` are imported only when a real request is made. Mock mode, and every test that does not call a fake provider, no longer loads them. This also made 252 tests runnable while Windows Smart App Control was blocking `jiter`.
+- Two tests compared SQLite-only details (an error text and `typeof()`); they now check the PostgreSQL equivalent when they run there.
+
+### Added — Phase 2 slice 2.1: PostgreSQL schema (2026-12-15)
+- `supabase/migrations/0001` … `0008`: enum types, all 20 tables with the same columns, constraint names and indexes as the models, the PostgreSQL versions of every SQLite trigger (append-only tables, frozen evaluations and reviews, immutable approved rubrics, team-hackathon match, human score ≤ maximum), `TRUNCATE` refused on append-only tables, a check that criteria add up to the total on approval, and RLS on every table with no policies yet (direct access with a Supabase user token sees nothing).
+- `backend/app/database/migrate.py`: `python -m app.database.migrate` applies the migrations once each and refuses an applied file that was edited later (TD-25).
+- Tests run on PostgreSQL when `TEST_DATABASE_URL` points to a local server; each test gets a fresh copy of a migrated template database. New `tests/test_postgres_schema.py` (16 tests): schema equals the models, RLS everywhere, triggers, the exact-5 threshold inside the database, the migration runner.
+- `psycopg[binary]==3.3.10` added to `requirements.txt`. README: how to use PostgreSQL.
+
+### Changed
+- `audit_logs.sequence_no` is `BigInteger` in the model, as in the design.
+- `tests/conftest.py` imports the web app only inside the `client` fixture, so database-only tests do not load the AI SDKs.
+- The audit tamper test removes the triggers with PostgreSQL syntax when it runs there.
+
+### Known problem (solved 2026-12-16)
+- On 2026-12-15 Windows Smart App Control blocked `jiter` (used by the `openai` and `anthropic` SDKs) on the development laptop. It was not bypassed. On 2026-12-16 the same file loaded again (Smart App Control still on), and all tests ran; see `TEST_RESULTS.md` 1.1.
 
 ### Changed — no search for students (2026-12-07)
 - Team decision: the student workspace has only "My hackathons" and "Settings", so the search bar and the command palette (`Ctrl K`) were only clutter there. Students no longer see the search bar, `Ctrl K` opens nothing, and the keyboard-shortcuts list leaves the palette out. Organizers, judges and admins keep both.

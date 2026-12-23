@@ -74,7 +74,22 @@ def create_tables() -> None:
     from app.database import triggers  # noqa: F401  (registers the SQLite triggers)
     from app.database.base import Base
 
-    Base.metadata.create_all(get_database().engine)
+    engine = get_database().engine
+    Base.metadata.create_all(engine)
+    # SQLite create_all does not add columns to existing prototype databases.
+    if engine.dialect.name == "sqlite":
+        from sqlalchemy import inspect
+        additions = {
+            "hackathons": {"registration_deadline": "DATETIME"},
+            "submissions": {"problem_statement": "TEXT", "proposed_solution": "TEXT", "tech_stack": "VARCHAR(500)"},
+            "submission_files": {"category": "VARCHAR(20) NOT NULL DEFAULT 'supporting'"},
+        }
+        with engine.begin() as connection:
+            for table, columns in additions.items():
+                existing = {c["name"] for c in inspect(connection).get_columns(table)}
+                for name, sql_type in columns.items():
+                    if name not in existing:
+                        connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")
 
 
 @contextmanager

@@ -43,6 +43,7 @@
 | TD-22 | Role onboarding: students self-register, organizers request + admin approval, judges by invitation | **Decided (OD-41, OD-42, 2026-12-05)** |
 | TD-23 | Required student profile fields | **Decided (OD-43, 2026-12-05)** |
 | TD-24 | Auth e-mails sent by Mailjet through Supabase custom SMTP | **Decided (2026-12-05)**; sender domain pending |
+| TD-25 | Small own migration runner; tests on a local PostgreSQL, one database copy per test | Built in slice 2.1 (2026-12-15) |
 
 ---
 
@@ -154,6 +155,12 @@
 - **Sender identity:** an address on a domain the team owns, with the SPF and DKIM records Mailjet gives published in that domain's DNS, and the domain validated in Mailjet. A free webmail sender (for example `@gmail.com`) fails DMARC checks when sent through Mailjet, so the e-mails land in spam or are refused. **Pending: the team's domain.**
 - **Limits (Mailjet free plan, checked 2026-12-05):** 200 e-mails per day and 6,000 per month; e-mails over the daily limit are queued until the next day. Supabase's e-mail rate limit is set per hour; 8 per hour is the highest value that can never pass 200 per day. Revisit before public registration opens (a busy registration day may need a paid plan).
 
+## TD-25 — Migration runner and PostgreSQL tests — **Built in slice 2.1 (2026-12-15)**
+- **Selected:** `backend/app/database/migrate.py` applies `supabase/migrations/*.sql` in name order, one transaction per file, and records each file with a SHA-256 in `schema_migrations`. An applied file that was edited later stops the run. Tests run on PostgreSQL when `TEST_DATABASE_URL` points to a server **on this computer**: the migrations go once into a template database, and each test gets a fresh copy (`CREATE DATABASE … TEMPLATE`) that is dropped afterwards.
+- **Reason:** About 70 lines, no new tool to learn, works the same on a laptop and in CI. Copying a template is much faster than migrating for each of the ~300 tests, and every test starts empty, as on SQLite. A test (`test_postgres_schema.py`) compares the migrated schema with the SQLAlchemy models, so TD-12's "models mirror the SQL" is checked, not hoped for.
+- **Alternatives:** the Supabase CLI (`supabase db push`, `supabase test db`) needs Docker for a local stack, and Docker is not installed; Alembic (see TD-12). The files keep the Supabase CLI naming (`<number>_<name>.sql`), so the CLI can take over later.
+- **Not tested against Supabase itself yet**, only against PostgreSQL 17. Supabase's `anon` and `authenticated` roles are simulated in the RLS test by a role with full table privileges.
+
 ## TD-14 — Authorization in two layers
 - **Selected:** FastAPI dependencies check role and ownership on every endpoint; RLS is enabled on all tables as defense in depth. Students get 404 for other teams' data.
 
@@ -192,6 +199,10 @@
 | Decision | What changed, and why |
 |---|---|
 | TD-09 | Both providers now have a real structured-output mode, so Claude no longer uses a forced tool (current models reject it). See `LLD.md` section 6.2. |
-| TD-12 | Plain SQL migrations stay the plan for Supabase. They are **not written yet**: the prototype creates SQLite tables from the SQLAlchemy models. |
+| TD-12 | Plain SQL migrations stay the plan for Supabase. Written on 2026-12-15 (slice 2.1, see TD-25); SQLite still creates its tables from the SQLAlchemy models. |
 | TD-13 | The prototype signs its own JWT instead of checking Supabase tokens. The role is still read from the database on every request. |
 | A-05 | Temperature 0 is not sent to Claude (the current API rejects it) and is optional for OpenAI (`OPENAI_TEMPERATURE`). |
+
+## Product roadmap decision
+
+The owner accepted the recommended options for OD-28 through OD-40 and D-1 through D-5 for development. The newer account decisions OD-26 and OD-41 through OD-43 govern hosted registration. Keep demo login local. Student code is never executed. No paid runs or production rollout have been performed.

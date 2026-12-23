@@ -47,8 +47,9 @@ def test_every_important_action_is_recorded(world: World) -> None:
 def test_tampering_with_the_log_is_found(world: World, attack: str) -> None:
     world.open_hackathon()
     with write_session() as db:  # someone with full database access removes the protection first
+        on_table = " ON audit_logs" if db.get_bind().dialect.name == "postgresql" else ""
         for trigger in ("trg_audit_logs_no_update", "trg_audit_logs_no_delete"):
-            db.execute(text(f"DROP TRIGGER {trigger}"))
+            db.execute(text(f"DROP TRIGGER {trigger}{on_table}"))
         db.execute(text(attack))
         db.commit()
     assert chain(world) == {"ok": False, "records_checked": 2, "first_broken_sequence_no": 3}

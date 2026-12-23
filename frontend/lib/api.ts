@@ -50,10 +50,11 @@ function networkError(): ApiError {
 
 const timeoutError = () => new ApiError(0, "TIMEOUT", "The server did not answer in time. Please try again.");
 
-async function send(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<Response> {
+async function send(method: string, path: string, body?: unknown, idempotencyKey?: string, revision?: string): Promise<Response> {
   const headers: Record<string, string> = {};
   const currentToken = token.get();
   if (currentToken) headers.Authorization = `Bearer ${currentToken}`;
+  if (revision) headers["If-Match"] = revision;
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
@@ -94,7 +95,9 @@ function errorFrom(status: number, body: ErrorBody | null): ApiError {
 }
 
 /** fetch() cannot report how much is already sent, so uploads use XMLHttpRequest. */
-function sendFile<T>(path: string, file: File, onProgress: (percent: number) => void): Promise<T> {
+function sendFile<T>(
+  path: string, file: File, onProgress: (percent: number) => void, fields: Record<string, string> = {},
+): Promise<T> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("POST", API_URL + path);
@@ -108,6 +111,7 @@ function sendFile<T>(path: string, file: File, onProgress: (percent: number) => 
     request.ontimeout = () => reject(timeoutError());
     const form = new FormData();
     form.append("file", file);
+    for (const [name, value] of Object.entries(fields)) form.append(name, value);
     request.send(form);
   });
 }
@@ -122,7 +126,7 @@ export const api = {
   /** Pass an idempotency key for actions that must never happen twice. */
   post: <T>(path: string, body?: unknown, idempotencyKey?: string) =>
     json<T>(send("POST", path, body, idempotencyKey)),
-  patch: <T>(path: string, body: unknown) => json<T>(send("PATCH", path, body)),
+  patch: <T>(path: string, body: unknown, revision?: string) => json<T>(send("PATCH", path, body, undefined, revision)),
   delete: (path: string) => json<void>(send("DELETE", path)),
 
   upload: sendFile,

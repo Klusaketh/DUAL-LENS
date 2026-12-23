@@ -10,9 +10,10 @@ import { AuditTable } from "@/dashboard/AuditTable";
 import { EvaluationSection } from "@/dashboard/EvaluationSection";
 import { EvaluatorSection } from "@/dashboard/EvaluatorSection";
 import { RubricSection } from "@/dashboard/RubricSection";
+import { TeamsSection } from "@/dashboard/TeamsSection";
 import { api } from "@/lib/api";
 import { RequireRole } from "@/lib/auth";
-import { dateTime } from "@/lib/format";
+import { deadlines } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import type { Hackathon } from "@/types/api";
 
@@ -48,7 +49,7 @@ function ManageHackathon() {
       <PageHeader
         breadcrumbs={[{ href: "/organizer/hackathons", text: "Hackathons" }]}
         title={hackathon.title}
-        description={`Submission deadline: ${dateTime(hackathon.submission_deadline)}`}
+        description={deadlines(hackathon)}
         actions={
           <>
             <Badge status={hackathon.status} />
@@ -70,6 +71,7 @@ function ManageHackathon() {
         tabs={[
           { key: "evaluation", text: "Evaluation", content: <EvaluationSection hackathon={hackathon} onChange={reload} /> },
           { key: "rubric", text: "Rubric", content: <RubricSection hackathon={hackathon} onChange={reload} /> },
+          { key: "teams", text: "Teams", content: <TeamsSection hackathon={hackathon} /> },
           {
             key: "setup",
             text: "Problem and evaluators",

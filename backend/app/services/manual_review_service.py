@@ -16,6 +16,7 @@ from app.security.permissions import (
 )
 from app.services import audit_service, scoring_engine
 from app.services.state_machine import transition
+from app.services.retrieval import mask_for
 from app.utils.errors import (
     AlreadyFinalizedError,
     NotFoundError,
@@ -39,7 +40,7 @@ def list_pending(db: Session, evaluator: User) -> list[PendingReviewOut]:
         PendingReviewOut(
             review_id=review.id,
             submission_id=review.submission_id,
-            project_title=review.submission.project_title,
+            project_title=mask_for(review.submission)(review.submission.project_title),
             hackathon_title=review.submission.hackathon.title,
             reasons=review.verification_result.reasons if review.verification_result else [NO_AI_RESULT],
             created_at=review.created_at,

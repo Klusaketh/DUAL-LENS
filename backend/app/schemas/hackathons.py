@@ -5,7 +5,7 @@ from typing import Annotated, Any
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
-from app.models.enums import HackathonStatus, RubricStatus
+from app.models.enums import HackathonStatus, RubricStatus, SubmissionStatus
 from app.schemas.common import RequestModel, ResponseModel, Score, UtcInput, text_field
 from app.schemas.users import PersonOut
 from app.utils.time import utc_now
@@ -22,8 +22,9 @@ class HackathonCreate(RequestModel):
     description: Annotated[str, text_field(0, 5000)] = ""
     problem_statement: Annotated[str, text_field(1, 20000)]
     submission_deadline: UtcInput
+    registration_deadline: UtcInput | None = None  # empty: teams until the submission deadline
 
-    check_deadline = field_validator("submission_deadline")(_must_be_future)
+    check_deadline = field_validator("submission_deadline", "registration_deadline")(_must_be_future)
 
 
 class HackathonUpdate(RequestModel):
@@ -33,9 +34,10 @@ class HackathonUpdate(RequestModel):
     description: Annotated[str, text_field(0, 5000)] | None = None
     problem_statement: Annotated[str, text_field(1, 20000)] | None = None
     submission_deadline: UtcInput | None = None
+    registration_deadline: UtcInput | None = None
     status: HackathonStatus | None = None
 
-    check_deadline = field_validator("submission_deadline")(_must_be_future)
+    check_deadline = field_validator("submission_deadline", "registration_deadline")(_must_be_future)
 
 
 class ActiveRubricOut(ResponseModel):
@@ -51,9 +53,11 @@ class HackathonOut(ResponseModel):
     description: str | None
     problem_statement: str
     submission_deadline: datetime
+    registration_deadline: datetime | None
     status: HackathonStatus
     results_released_at: datetime | None
     submissions_open: bool
+    registration_open: bool
     active_rubric: ActiveRubricOut | None = None
     created_at: datetime
 
@@ -87,6 +91,8 @@ class TeamOut(ResponseModel):
     hackathon_id: uuid.UUID
     name: str
     members: list[TeamMemberOut]
+    # Only in the organizer's list: the state of the team's project, None when it has none.
+    submission_status: SubmissionStatus | None = None
 
 
 # --- Rubrics -----------------------------------------------------------------
@@ -139,6 +145,7 @@ class CriterionOut(ResponseModel):
 
 
 class RubricOut(ResponseModel):
+    updated_at: datetime
     id: uuid.UUID
     hackathon_id: uuid.UUID
     version: int

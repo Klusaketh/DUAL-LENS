@@ -54,8 +54,12 @@ def test_mean_with_three_digits_is_stored_exactly(world: World) -> None:
     world.evaluated("Exact mean")
     with read_session() as db:
         assert db.query(FinalResult).one().final_score == Decimal("83.75")
-        stored = db.execute(text("SELECT final_score, typeof(final_score) FROM final_results")).one()
-        assert tuple(stored) == ("83.750", "text")  # not a binary float
+        if db.get_bind().dialect.name == "postgresql":
+            stored = db.execute(text("SELECT final_score::text, pg_typeof(final_score)::text FROM final_results"))
+            assert tuple(stored.one()) == ("83.750", "numeric")  # exact NUMERIC, not a float
+        else:
+            stored = db.execute(text("SELECT final_score, typeof(final_score) FROM final_results")).one()
+            assert tuple(stored) == ("83.750", "text")  # not a binary float
 
 
 def _new_submission(world: World) -> str:

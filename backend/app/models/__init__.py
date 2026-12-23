@@ -14,3 +14,4 @@ __all__ = [
     "ManualReviewScore", "PrototypeCredential", "Rubric", "RubricCriterion", "Submission",
     "SubmissionFile", "Team", "TeamMember", "User", "VerificationResult",
 ]
+from app.models import workspace as workspace

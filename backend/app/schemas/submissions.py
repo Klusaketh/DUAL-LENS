@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator
 
-from app.models.enums import ExtractionStatus, SubmissionStatus
+from app.models.enums import ExtractionStatus, FileCategory, SubmissionStatus
 from app.schemas.common import RequestModel, ResponseModel, text_field
 
 
@@ -25,6 +25,9 @@ class SubmissionFields(RequestModel):
     github_url: HttpsUrl = None
     demo_url: HttpsUrl = None
     additional_info: Annotated[str, text_field(0, 5000)] = ""
+    problem_statement: Annotated[str, text_field(0, 5000)] = ""  # the problem the team addresses
+    proposed_solution: Annotated[str, text_field(0, 5000)] = ""
+    tech_stack: Annotated[str, text_field(0, 500)] = ""
 
 
 class SubmissionCreate(SubmissionFields):
@@ -40,6 +43,20 @@ class FileOut(ResponseModel):
     extraction_status: ExtractionStatus
     extraction_error: str | None
     page_count: int | None
+    category: FileCategory
+
+
+class FileCategoryIn(RequestModel):
+    category: FileCategory
+
+
+class HistoryEntryOut(ResponseModel):
+    """One line of the team's own history. Internal evaluation events are never included."""
+
+    action: str
+    at: datetime
+    actor_name: str | None
+    detail: str | None
 
 
 class SubmissionOut(ResponseModel):
@@ -55,7 +72,14 @@ class SubmissionOut(ResponseModel):
     github_url: str | None
     demo_url: str | None
     additional_info: str | None
+    problem_statement: str | None
+    proposed_solution: str | None
+    tech_stack: str | None
     status: SubmissionStatus
     submitted_at: datetime | None
     results_released: bool
     files: list[FileOut]
+
+
+class AppealMessage(RequestModel):
+    message: Annotated[str, text_field(20, 3000)]

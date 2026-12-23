@@ -5,8 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Db, Paging
-from app.models import Hackathon, HackathonEvaluator, Rubric, Team, TeamMember, User
-from app.models.enums import HackathonStatus, UserRole
+from app.models import Hackathon, HackathonEvaluator, Rubric, Submission, Team, TeamMember, User
+from app.models.enums import HackathonStatus, SubmissionStatus, UserRole
 from app.schemas.common import Page
 from app.schemas.hackathons import (
     ActiveRubricOut,
@@ -42,22 +42,27 @@ def hackathon_out(db: Session, hackathon: Hackathon) -> HackathonOut:
         description=hackathon.description,
         problem_statement=hackathon.problem_statement,
         submission_deadline=hackathon.submission_deadline,
+        registration_deadline=hackathon.registration_deadline,
         status=hackathon.status,
         results_released_at=hackathon.results_released_at,
         submissions_open=hackathon_service.submissions_open(hackathon),
+        registration_open=hackathon_service.registration_open(hackathon),
         active_rubric=ActiveRubricOut.model_validate(rubric) if rubric else None,
         created_at=hackathon.created_at,
     )
 
 
-def team_out(team: Team) -> TeamOut:
+def team_out(team: Team, submission_status: SubmissionStatus | None = None) -> TeamOut:
     members = [
         TeamMemberOut(
             user_id=m.user_id, full_name=m.user.full_name, email=m.user.email, member_role=m.member_role
         )
         for m in team.members
     ]
-    return TeamOut(id=team.id, hackathon_id=team.hackathon_id, name=team.name, members=members)
+    return TeamOut(
+        id=team.id, hackathon_id=team.hackathon_id, name=team.name, members=members,
+        submission_status=submission_status,
+    )
 
 
 @router.post("/hackathons", status_code=201)
@@ -127,7 +132,13 @@ def list_teams(hackathon_id: uuid.UUID, user: CurrentUser, db: Db) -> list[TeamO
         query = query.join(TeamMember).where(TeamMember.user_id == user.id)
     elif user.role == UserRole.EVALUATOR:
         raise PermissionDeniedError("Your role is not allowed to do this.")
-    return [team_out(team) for team in db.scalars(query)]
+    teams = db.scalars(query).all()
+    if user.role == UserRole.STUDENT:
+        return [team_out(team) for team in teams]
+    # Organizer and admin: also show how far each team's project is.
+    rows = db.execute(select(Submission.team_id, Submission.status).where(Submission.hackathon_id == hackathon.id))
+    statuses = {row.team_id: row.status for row in rows}
+    return [team_out(team, statuses.get(team.id)) for team in teams]
 
 
 @router.post("/hackathons/{hackathon_id}/teams", status_code=201)
@@ -139,3 +150,10 @@ def create_team(hackathon_id: uuid.UUID, data: TeamCreate, user: StudentUser, db
 @router.post("/teams/{team_id}/members", status_code=201)
 def add_member(team_id: uuid.UUID, data: MemberAdd, user: StudentUser, db: Db) -> TeamOut:
     return team_out(hackathon_service.add_member(db, user, team_id, data.email))
+
+
+@router.delete("/hackathons/{hackathon_id}/teams/{team_id}/members/{user_id}")
+def remove_member(hackathon_id: uuid.UUID, team_id: uuid.UUID, user_id: uuid.UUID, user: OrganizerUser, db: Db) -> TeamOut:
+    """The organizer removes a member before the registration deadline (never the leader)."""
+    hackathon = get_owned_hackathon(db, user, hackathon_id)
+    return team_out(hackathon_service.remove_member(db, user, hackathon, team_id, user_id))

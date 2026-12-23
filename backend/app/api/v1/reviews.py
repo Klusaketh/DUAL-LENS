@@ -39,7 +39,7 @@ def get_review(review_id: uuid.UUID, user: CurrentUser, db: Db) -> ReviewOut:
         status=review.status,
         can_finalize=manual_review_service.can_finalize(db, user, review),
         problem_statement=submission.hackathon.problem_statement,
-        submission=submission_out(submission),
+        submission=submission_out(submission, user.role.value == "evaluator"),
         rubric=RubricOut.model_validate(db.get_one(Rubric, submission.rubric_id)),
         evaluation_a=evaluation_out(evaluation_a),
         evaluation_b=evaluation_out(evaluation_b),

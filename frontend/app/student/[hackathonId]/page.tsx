@@ -4,19 +4,20 @@ import { RotateCcw, Send } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
-import { Alert, Badge, Button, Card, Loading, PageHeader } from "@/components/ui";
+import { Alert, Badge, Button, Card, Field, inputStyle, Loading, PageHeader } from "@/components/ui";
 import { RubricTable } from "@/dashboard/RubricTable";
 import { api } from "@/lib/api";
 import { RequireRole } from "@/lib/auth";
-import { dateTime } from "@/lib/format";
+import { dateTime, deadlines, FILE_CATEGORIES } from "@/lib/format";
 import { useAction, useApi } from "@/lib/hooks";
 import { DropZone, problemWith, type UploadState } from "@/submissions/DropZone";
 import { ProgressSteps } from "@/submissions/ProgressSteps";
 import { StudentResult } from "@/submissions/StudentResult";
 import { ProjectText, SubmissionDocuments } from "@/submissions/SubmissionDocuments";
 import { SubmissionForm } from "@/submissions/SubmissionForm";
+import { TeamHistory } from "@/submissions/TeamHistory";
 import { TeamSection } from "@/submissions/TeamSection";
-import type { Hackathon, Page, Rubric, Submission, Team } from "@/types/api";
+import type { FileCategory, Hackathon, Page, Rubric, Submission, Team } from "@/types/api";
 
 export default function StudentHackathonPage() {
   return (
@@ -52,7 +53,7 @@ function Project() {
       <PageHeader
         breadcrumbs={[{ href: "/student", text: "My hackathons" }]}
         title={hackathon.data.title}
-        description={`Submission deadline: ${dateTime(hackathon.data.submission_deadline)}`}
+        description={deadlines(hackathon.data)}
         actions={<Badge status={hackathon.data.status} />}
       />
       <Card><ProgressSteps team={team} submission={submission} /></Card>
@@ -70,6 +71,7 @@ function Project() {
         </div>
         <div className="space-y-6">
           {team && <TeamSection hackathon={hackathon.data} team={team} onChange={teams.reload} />}
+          {submission && <TeamHistory submissionId={submission.id} version={`${submission.status}-${submission.files.length}-${team?.members.length}`} />}
           <Card title="Problem statement">
             <p className="whitespace-pre-wrap text-sm leading-relaxed text-soft">{hackathon.data.problem_statement}</p>
           </Card>
@@ -91,6 +93,7 @@ function SubmissionSection({ submission, open, onChange }: {
 }) {
   const { busy, error, run } = useAction();
   const [upload, setUpload] = useState<UploadState | null>(null);
+  const [category, setCategory] = useState<FileCategory>("presentation");
   const path = `/submissions/${submission.id}`;
   const editable = open && submission.status === "draft";
   const perform = (action: () => Promise<unknown>) =>
@@ -107,7 +110,7 @@ function SubmissionSection({ submission, open, onChange }: {
           const problem = problemWith(file);
           if (problem) throw new Error(problem);
           setUpload({ name: file.name, percent: 0 });
-          await api.upload(`${path}/files`, file, (percent) => setUpload({ name: file.name, percent }));
+          await api.upload(`${path}/files`, file, (percent) => setUpload({ name: file.name, percent }), { category });
         }
       } finally {
         setUpload(null);
@@ -126,10 +129,18 @@ function SubmissionSection({ submission, open, onChange }: {
       <h3 className="mt-8 border-t border-line pt-6 text-[0.9375rem] font-semibold">Documents</h3>
       <p className="mb-4 mt-0.5 text-[0.8125rem] text-muted">The text in these files is what gets evaluated.</p>
       <div className="space-y-3">
+        {editable && (
+          <Field label="What are you uploading?" hint="You can change it later for each file.">
+            <select className={inputStyle} value={category} onChange={(event) => setCategory(event.target.value as FileCategory)}>
+              {Object.entries(FILE_CATEGORIES).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+            </select>
+          </Field>
+        )}
         {editable && <DropZone upload={upload} disabled={busy} onFiles={(files) => files.length && void uploadAll(files)} />}
         <SubmissionDocuments
           submission={submission}
           onRemove={editable ? (fileId) => void perform(() => api.delete(`${path}/files/${fileId}`)) : undefined}
+          onCategory={editable ? (fileId, value) => void perform(() => api.patch(`${path}/files/${fileId}`, { category: value })) : undefined}
         />
         <Alert>{error}</Alert>
       </div>

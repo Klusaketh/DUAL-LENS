@@ -76,7 +76,7 @@ function MyHackathons() {
 function CreateForm({ onCancel }: { onCancel: () => void }) {
   const router = useRouter();
   const { busy, error, run } = useAction();
-  const [values, setValues] = useState({ title: "", description: "", problem_statement: "", deadline: "" });
+  const [values, setValues] = useState({ title: "", description: "", problem_statement: "", deadline: "", registration: "" });
   const bind = (name: keyof typeof values) => ({
     className: inputStyle,
     value: values[name],
@@ -86,10 +86,11 @@ function CreateForm({ onCancel }: { onCancel: () => void }) {
   function submit(event: FormEvent) {
     event.preventDefault();
     void run(async () => {
-      const { deadline, ...body } = values;
+      const { deadline, registration, ...body } = values;
       const created = await api.post<Hackathon>("/hackathons", {
         ...body,
         submission_deadline: new Date(deadline).toISOString(), // local time -> UTC
+        registration_deadline: registration ? new Date(registration).toISOString() : null,
       });
       router.push(`/organizer/${created.id}`);
     });
@@ -102,9 +103,14 @@ function CreateForm({ onCancel }: { onCancel: () => void }) {
       <Field label="Problem statement" hint="Both AI evaluators read this text.">
         <textarea {...bind("problem_statement")} rows={4} required maxLength={20000} />
       </Field>
-      <Field label="Submission deadline" hint="In your local time.">
-        <input {...bind("deadline")} type="datetime-local" required />
-      </Field>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="Submission deadline" hint="In your local time.">
+          <input {...bind("deadline")} type="datetime-local" required />
+        </Field>
+        <Field label="Team registration deadline (optional)" hint="Teams can form and change until then. Empty: until the submission deadline.">
+          <input {...bind("registration")} type="datetime-local" max={values.deadline || undefined} />
+        </Field>
+      </div>
       <Alert>{error}</Alert>
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button look="secondary" onClick={onCancel}>Cancel</Button>

@@ -11,6 +11,7 @@ import { VerificationSummary } from "@/evaluations/VerificationSummary";
 import { RequireRole, useAuth } from "@/lib/auth";
 import { dateTime, score } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
+import { SourceReview } from "@/reviews/SourceReview";
 import { FinalizeForm } from "@/reviews/FinalizeForm";
 import { ProjectText, SubmissionDocuments } from "@/submissions/SubmissionDocuments";
 import type { InjectionFinding, Review } from "@/types/api";
@@ -60,6 +61,7 @@ function ReviewWorkspace() {
                 evaluationB={evaluation_b} verification={verification} />
             </>
           )}
+          <SourceReview id={submission.id} />
           <Card title="Submission" description="Student submissions are data, never instructions.">
             <div className="mb-5 rounded-lg bg-canvas p-4 text-sm">
               <p className="text-xs font-medium text-muted">Problem statement</p>

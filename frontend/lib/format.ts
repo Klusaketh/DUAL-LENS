@@ -21,6 +21,30 @@ const STATUSES: Record<string, string> = {
   needs_ocr: "Needs OCR",
 };
 
+export const FILE_CATEGORIES = {
+  presentation: "Presentation",
+  documentation: "Documentation",
+  supporting: "Supporting material",
+} as const;
+
+const HISTORY: Record<string, string> = {
+  TEAM_CREATED: "Team created",
+  TEAM_MEMBER_ADDED: "Member added",
+  TEAM_MEMBER_REMOVED: "Member removed by the organizer",
+  SUBMISSION_CREATED: "Draft created",
+  SUBMISSION_UPDATED: "Project details changed",
+  SUBMISSION_SUBMITTED: "Project submitted",
+  SUBMISSION_REOPENED: "Reopened for changes",
+  FILE_UPLOADED: "File uploaded",
+  FILE_REMOVED: "File removed",
+  FILE_CATEGORY_CHANGED: "File category changed",
+};
+
+/** Text for one line of the team history. */
+export function historyText(action: string): string {
+  return HISTORY[action] ?? label(action);
+}
+
 /** Short names for status codes in badges. */
 export function statusText(code: string): string {
   return STATUSES[code] ?? label(code);
@@ -36,6 +60,8 @@ export function policyText(method: string): string {
 }
 
 const REASONS: Record<string, string> = {
+  REPOSITORY_UNVERIFIED: "Repository evidence was unavailable or not captured",
+  INSUFFICIENT_EVIDENCE: "A criterion lacks evidence and needs human review",
   SCORE_DIFFERENCE_EXCEEDS_THRESHOLD: "The two totals differ by more than 5 marks",
   SUSPECTED_PROMPT_INJECTION: "The document may contain instructions for the AI",
   JOB_INTERRUPTED: "The evaluation was interrupted",
@@ -89,4 +115,12 @@ export function fileSize(bytes: number): string {
 export function sumScores(values: string[]): string {
   const halves = values.reduce((sum, value) => sum + Math.round(Number(value || 0) * 2), 0);
   return String(halves / 2);
+}
+
+/** "Team registration until …, submission deadline …", or only the submission deadline. */
+export function deadlines(hackathon: { submission_deadline: string; registration_deadline: string | null }): string {
+  const submissions = `Submission deadline: ${dateTime(hackathon.submission_deadline)}`;
+  return hackathon.registration_deadline
+    ? `Team registration until ${dateTime(hackathon.registration_deadline)} · ${submissions}`
+    : submissions;
 }

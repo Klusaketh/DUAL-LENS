@@ -24,3 +24,4 @@ backend/data/
 # Next.js build files
 next-env.d.ts
 *.tsbuildinfo
+/supabase/.temp/

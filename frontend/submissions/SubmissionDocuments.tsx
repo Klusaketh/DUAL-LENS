@@ -3,14 +3,15 @@
 import { ExternalLink, FileText, FolderGit2, MonitorPlay, Trash2 } from "lucide-react";
 import { Alert, Badge, Button, Empty, linkStyle } from "@/components/ui";
 import { api } from "@/lib/api";
-import { fileSize } from "@/lib/format";
+import { FILE_CATEGORIES, fileSize } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
-import type { Submission } from "@/types/api";
+import type { FileCategory, Submission } from "@/types/api";
 
-/** The uploaded files. `onRemove` is given only while the team may change them. */
-export function SubmissionDocuments({ submission, onRemove }: {
+/** The uploaded files. `onRemove` and `onCategory` are given only while the team may change them. */
+export function SubmissionDocuments({ submission, onRemove, onCategory }: {
   submission: Submission;
   onRemove?: (fileId: string) => void;
+  onCategory?: (fileId: string, category: FileCategory) => void;
 }) {
   const { busy, error, run } = useAction();
   return (
@@ -33,11 +34,19 @@ export function SubmissionDocuments({ submission, onRemove }: {
                 {file.original_filename}
               </button>
               <p className="mt-0.5 text-xs text-muted">
+                {!onCategory && `${FILE_CATEGORIES[file.category]} · `}
                 {fileSize(file.size_bytes)}
                 {file.page_count && `, ${file.page_count} pages`}
                 {file.extraction_error && `. ${file.extraction_error}`}
               </p>
             </div>
+            {onCategory && (
+              <select aria-label={`Category of ${file.original_filename}`} value={file.category}
+                className="rounded-md border border-line bg-surface px-2 py-1 text-xs"
+                onChange={(event) => onCategory(file.id, event.target.value as FileCategory)}>
+                {Object.entries(FILE_CATEGORIES).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+              </select>
+            )}
             <Badge status={file.extraction_status} text={file.extraction_status === "extracted" ? "Text found" : undefined} />
             {onRemove && (
               <Button look="danger" size="sm" className="px-2" aria-label={`Remove ${file.original_filename}`} onClick={() => onRemove(file.id)}>
@@ -59,6 +68,16 @@ export function ProjectText({ submission }: { submission: Submission }) {
   return (
     <div className="space-y-4 text-sm">
       <p className="max-w-3xl whitespace-pre-wrap break-words leading-relaxed text-soft">{submission.project_description}</p>
+      {([
+        ["Problem", submission.problem_statement],
+        ["Proposed solution", submission.proposed_solution],
+        ["Tech stack", submission.tech_stack],
+      ] as const).map(([name, text]) => text && (
+        <div key={name} className="max-w-3xl">
+          <h4 className="text-xs font-medium uppercase tracking-wide text-muted">{name}</h4>
+          <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed text-soft">{text}</p>
+        </div>
+      ))}
       {submission.additional_info && (
         <p className="max-w-3xl whitespace-pre-wrap break-words text-muted">{submission.additional_info}</p>
       )}

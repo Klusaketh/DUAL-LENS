@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, BackgroundTasks
 from sqlalchemy import select
 
+from app.config import get_settings
 from app.api.deps import Db, IdempotencyKey
 from app.api.v1.submissions import submission_out
 from app.models import EvaluationJob
@@ -41,7 +42,7 @@ def evaluate_submission(
         job_id=job.id, attempt_number=job.attempt_number, status=job.status, submission_status=submission.status
     )
     db.close()  # free the database before the background job starts
-    if created:
+    if created and get_settings().job_mode == "inline":
         background.add_task(run_jobs, [response.job_id])
     return response
 
@@ -54,7 +55,7 @@ def evaluate_hackathon(
     hackathon = get_owned_hackathon(db, user, hackathon_id)
     new_jobs, created, skipped = evaluation_service.start_hackathon(db, user, hackathon, key)
     db.close()
-    if new_jobs:
+    if new_jobs and get_settings().job_mode == "inline":
         background.add_task(run_jobs, new_jobs)
     return HackathonJobsOut(jobs_created=created, skipped=skipped)
 

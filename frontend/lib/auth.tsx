@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Alert, Loading } from "@/components/ui";
 import { api, SESSION_EXPIRED, SESSION_RESTORED, token } from "@/lib/api";
+import { hosted, identity } from "./identity";
 import type { Role, User } from "@/types/api";
 
 export const HOME: Record<Role, string> = {
@@ -35,6 +36,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
+    if (hosted) {
+      const { data } = identity().auth.onAuthStateChange((event, session) => {
+        if (!session) {
+          token.clear();
+          setUser(null);
+          setReady(true);
+          return;
+        }
+        token.set(session.access_token);
+        if (event === "PASSWORD_RECOVERY") window.location.replace("/login?reset=1");
+        if (event === "INITIAL_SESSION" || event === "SIGNED_IN") {
+          api.get<User>("/users/me").then(account => {
+            if (token.get() === session.access_token) setUser(account);
+          }).catch(() => setUser(null)).finally(() => setReady(true));
+        }
+      });
+      return () => data.subscription.unsubscribe();
+    }
     if (!token.get()) {
       setReady(true);
       return;
@@ -49,6 +68,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   async function signIn(email: string, password: string): Promise<User> {
+    if (hosted) {
+      const { data, error } = await identity().auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      token.set(data.session.access_token);
+      const account = await api.get<User>("/users/me");
+      setExpired(false);
+      setUser(account);
+      return account;
+    }
     const result = await api.post<{ access_token: string; user: User }>("/auth/login", { email, password });
     token.set(result.access_token);
     setExpired(false);
@@ -73,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function logout() {
+    if (hosted) void identity().auth.signOut({ scope: "local" }).then(() => router.replace("/login"));
     token.clear();
     setExpired(false);
     setUser(null);
