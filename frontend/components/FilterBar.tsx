@@ -29,7 +29,7 @@ export function FilterSelect({ label, value, onChange, options }: {
   options: { value: string; text: string }[];
 }) {
   return (
-    <label className="min-w-0 basis-44">
+    <label className="min-w-0 basis-44 max-sm:grow">
       <span className="sr-only">{label}</span>
       <select value={value} onChange={(event) => onChange(event.target.value)} className={`${fieldBase} h-9 w-full px-3`}>
         {options.map((option) => <option key={option.value} value={option.value}>{option.text}</option>)}

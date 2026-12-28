@@ -1,7 +1,10 @@
 """The decision rule of Dual Lens. Plain deterministic Python: no AI, no database, no network.
 
 Auto-finalization is allowed only when BOTH evaluations are valid AND
-abs(total_A - total_B) <= threshold (5, inclusive). Everything else goes to a human.
+abs(total_A - total_B) <= 5 (inclusive). Everything else goes to a human.
+
+The limit of 5 marks is an approved rule of the competition, not a setting. It is a constant in
+the code and a check in the database. No variable, request or admin page can change it.
 """
 
 from collections.abc import Sequence
@@ -10,10 +13,11 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from app.config import MARKS_LIMIT
 from app.models.enums import AIProvider, EvaluationStatus, VerificationDecision
 
-ENGINE_VERSION = "1.1.0"
-THRESHOLD = Decimal("5")
+ENGINE_VERSION = "2.1.0"
+THRESHOLD = MARKS_LIMIT
 CRITERION_FLAG_SHARE = Decimal("0.25")  # OD-09
 
 
@@ -44,6 +48,8 @@ class JobSnapshot:
     repository_unverified: bool = False
     injection_suspected: bool = False
     interrupted: bool = False  # the server stopped during the job
+    sanitization_failed: bool = False  # secrets could not be removed, so nothing was sent
+    file_held: bool = False  # the virus check found something in a document, so nothing was sent
 
 
 @dataclass(frozen=True)
@@ -56,6 +62,12 @@ class VerificationOutcome:
     threshold: Decimal
     criterion_differences: list[dict[str, Any]]
     engine_version: str = ENGINE_VERSION
+
+
+def check_rule() -> None:
+    """Called when a program starts. A server with another limit must not run."""
+    if not isinstance(THRESHOLD, Decimal) or THRESHOLD != Decimal("5"):
+        raise RuntimeError("The limit of 5 marks was changed. It is an approved rule of the competition.")
 
 
 def _problem_with(
@@ -76,7 +88,7 @@ def _problem_with(
 
 
 def verify(
-    eval_a: EvalSnapshot | None, eval_b: EvalSnapshot | None, job: JobSnapshot, threshold: Decimal = THRESHOLD
+    eval_a: EvalSnapshot | None, eval_b: EvalSnapshot | None, job: JobSnapshot
 ) -> VerificationOutcome:
     problems = (
         _problem_with("A", eval_a, AIProvider.OPENAI, job),
@@ -92,7 +104,7 @@ def verify(
     if eval_a and eval_b and total_a is not None and total_b is not None:
         difference = abs(total_a - total_b)  # exact, because both are Decimal
         criterion_differences = compare_criteria(eval_a.criteria, eval_b.criteria)
-        if difference > threshold:
+        if difference > THRESHOLD:
             reasons.append("SCORE_DIFFERENCE_EXCEEDS_THRESHOLD")
     if any(item and item.insufficient_evidence for item in (eval_a, eval_b)):
         reasons.append("INSUFFICIENT_EVIDENCE")
@@ -102,13 +114,17 @@ def verify(
         reasons.append("SUSPECTED_PROMPT_INJECTION")
     if job.interrupted:
         reasons.append("JOB_INTERRUPTED")
+    if job.sanitization_failed:
+        reasons.append("SANITIZATION_FAILED")
+    if job.file_held:
+        reasons.append("FILE_HELD")
 
     # The safe answer is the default. Every condition must hold to leave it.
     decision = VerificationDecision.MANUAL_REVIEW_REQUIRED
-    if not reasons and difference is not None and difference <= threshold:
+    if not reasons and difference is not None and difference <= THRESHOLD:
         decision = VerificationDecision.AUTO_FINALIZE_ELIGIBLE
     return VerificationOutcome(
-        decision, reasons, total_a, total_b, difference, threshold, criterion_differences
+        decision, reasons, total_a, total_b, difference, THRESHOLD, criterion_differences
     )
 
 

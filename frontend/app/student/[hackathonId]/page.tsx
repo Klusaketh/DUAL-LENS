@@ -1,6 +1,7 @@
 "use client";
 
 import { RotateCcw, Send } from "lucide-react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
@@ -9,6 +10,7 @@ import { RubricTable } from "@/dashboard/RubricTable";
 import { api } from "@/lib/api";
 import { RequireRole } from "@/lib/auth";
 import { dateTime, deadlines, FILE_CATEGORIES } from "@/lib/format";
+import { useZipUploads } from "@/lib/health";
 import { useAction, useApi } from "@/lib/hooks";
 import { DropZone, problemWith, type UploadState } from "@/submissions/DropZone";
 import { ProgressSteps } from "@/submissions/ProgressSteps";
@@ -17,7 +19,7 @@ import { ProjectText, SubmissionDocuments } from "@/submissions/SubmissionDocume
 import { SubmissionForm } from "@/submissions/SubmissionForm";
 import { TeamHistory } from "@/submissions/TeamHistory";
 import { TeamSection } from "@/submissions/TeamSection";
-import type { FileCategory, Hackathon, Page, Rubric, Submission, Team } from "@/types/api";
+import type { FileCategory, Hackathon, Page, PrivacyNotice, Rubric, Submission, Team } from "@/types/api";
 
 export default function StudentHackathonPage() {
   return (
@@ -68,6 +70,11 @@ function Project() {
           )}
           {team && !submission && !open && <Alert look="info">Submissions are closed for this hackathon.</Alert>}
           {submission && <SubmissionSection submission={submission} open={open} onChange={submissions.reload} />}
+          {rubric && (
+            <Card flush title="How projects are scored" description="Both AI evaluators and every judge use exactly these criteria.">
+              <RubricTable rubric={rubric} />
+            </Card>
+          )}
         </div>
         <div className="space-y-6">
           {team && <TeamSection hackathon={hackathon.data} team={team} onChange={teams.reload} />}
@@ -77,11 +84,6 @@ function Project() {
           </Card>
         </div>
       </div>
-      {rubric && (
-        <Card flush title="How projects are scored" description="Both AI evaluators and every human evaluator use exactly these criteria.">
-          <RubricTable rubric={rubric} />
-        </Card>
-      )}
     </>
   );
 }
@@ -92,6 +94,7 @@ function SubmissionSection({ submission, open, onChange }: {
   onChange: () => Promise<void>;
 }) {
   const { busy, error, run } = useAction();
+  const archives = useZipUploads();
   const [upload, setUpload] = useState<UploadState | null>(null);
   const [category, setCategory] = useState<FileCategory>("presentation");
   const path = `/submissions/${submission.id}`;
@@ -107,7 +110,7 @@ function SubmissionSection({ submission, open, onChange }: {
     await run(async () => {
       try {
         for (const file of files) {
-          const problem = problemWith(file);
+          const problem = problemWith(file, archives);
           if (problem) throw new Error(problem);
           setUpload({ name: file.name, percent: 0 });
           await api.upload(`${path}/files`, file, (percent) => setUpload({ name: file.name, percent }), { category });
@@ -146,14 +149,13 @@ function SubmissionSection({ submission, open, onChange }: {
       </div>
       <div className="mt-6 space-y-4">
         {editable && (
-          <Button busy={busy && !upload} disabled={busy} onClick={() => perform(() => api.post(`${path}/submit`))}>
-            <Send aria-hidden className="size-4" /> Submit project
-          </Button>
+          <HandIn ready={submission.files.some((file) => file.extraction_status === "extracted")} busy={busy} waiting={busy && !upload}
+            onSubmit={(version) => perform(() => api.post(`${path}/submit`, { accept_privacy_notice: true, notice_version: version }))} />
         )}
         {submission.status === "awaiting_evaluations" && (
           <Alert look="success">
-            Submitted on {dateTime(submission.submitted_at)}.{" "}
-            {open && "You can still reopen it until the deadline. Remember to submit it again."}
+            Handed in on {dateTime(submission.submitted_at)}.{" "}
+            {open && "You can still reopen it until the deadline. Remember to hand it in again."}
           </Alert>
         )}
         {submission.status === "awaiting_evaluations" && open && (
@@ -162,9 +164,39 @@ function SubmissionSection({ submission, open, onChange }: {
           </Button>
         )}
         {submission.status === "draft" && !open && (
-          <Alert look="warning">The deadline has passed and this project was not submitted.</Alert>
+          <Alert look="warning">The deadline has passed and this project was not handed in.</Alert>
         )}
       </div>
     </Card>
+  );
+}
+
+/** The last step of the team: agree to the privacy notice and hand in. */
+function HandIn({ ready, busy, waiting, onSubmit }: {
+  ready: boolean;
+  busy: boolean;
+  waiting: boolean;
+  onSubmit: (noticeVersion: string) => void;
+}) {
+  const { data: notice, error } = useApi<PrivacyNotice>("/privacy");
+  const [agreed, setAgreed] = useState(false);
+  return (
+    <div className="rounded-lg bg-canvas p-4">
+      <label className="flex items-start gap-3 text-sm text-soft">
+        <input type="checkbox" className="check mt-0.5" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
+        <span>
+          Everyone in our team has read the{" "}
+          <Link href="/privacy" target="_blank" className="font-medium text-ink underline underline-offset-4">privacy notice</Link>{" "}
+          and agrees that OpenAI and Anthropic process our documents to score them.
+        </span>
+      </label>
+      <Alert>{error}</Alert>
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button busy={waiting} disabled={busy || !ready || !agreed || !notice} onClick={() => notice && onSubmit(notice.version)}>
+          {!waiting && <Send aria-hidden className="size-4" />} Hand in project
+        </Button>
+        {!ready && <p className="text-sm text-muted">Upload at least one document with readable text first.</p>}
+      </div>
+    </div>
   );
 }

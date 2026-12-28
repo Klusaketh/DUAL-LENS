@@ -2,9 +2,13 @@
 
 import { CloudUpload } from "lucide-react";
 import { useState, type DragEvent } from "react";
+import { useZipUploads } from "@/lib/health";
 
-const TYPES = [".pdf", ".docx", ".pptx"];
+const DOCUMENTS = [".pdf", ".docx", ".pptx"];
 const MAX_MB = 15;
+
+const typesWith = (archives: boolean) => (archives ? [...DOCUMENTS, ".zip"] : DOCUMENTS);
+const listOf = (archives: boolean) => (archives ? "PDF, DOCX, PPTX or ZIP" : "PDF, DOCX or PPTX");
 
 export interface UploadState {
   name: string;
@@ -12,8 +16,8 @@ export interface UploadState {
 }
 
 /** Quick check before the upload. The server checks the real content again. */
-export function problemWith(file: File): string | null {
-  if (!TYPES.some((type) => file.name.toLowerCase().endsWith(type))) return `${file.name} is not a PDF, DOCX or PPTX file.`;
+export function problemWith(file: File, archives: boolean): string | null {
+  if (!typesWith(archives).some((type) => file.name.toLowerCase().endsWith(type))) return `${file.name} is not a ${listOf(archives)} file.`;
   if (file.size > MAX_MB * 1024 * 1024) return `${file.name} is larger than ${MAX_MB} MB.`;
   return null;
 }
@@ -25,6 +29,7 @@ export function DropZone({ upload, disabled, onFiles }: {
   onFiles: (files: File[]) => void;
 }) {
   const [over, setOver] = useState(false);
+  const archives = useZipUploads();
 
   function drop(event: DragEvent) {
     event.preventDefault();
@@ -40,7 +45,7 @@ export function DropZone({ upload, disabled, onFiles }: {
       className={`block rounded-xl border border-dashed p-6 text-center transition-colors duration-150 focus-within:border-brand focus-within:ring-3 focus-within:ring-brand/15 sm:p-8 ${over ? "border-brand bg-accent" : "border-line-strong bg-canvas hover:border-muted hover:bg-subtle/60"}`}
     >
       <input
-        type="file" accept={TYPES.join(",")} multiple disabled={disabled} className="sr-only"
+        type="file" accept={typesWith(archives).join(",")} multiple disabled={disabled} className="sr-only"
         onChange={(event) => {
           onFiles([...(event.target.files ?? [])]);
           event.target.value = ""; // the same file can be chosen again
@@ -63,7 +68,7 @@ export function DropZone({ upload, disabled, onFiles }: {
             <CloudUpload aria-hidden className={`size-5 ${over ? "text-brand" : "text-muted"}`} />
           </span>
           <span className="font-medium"><span className="text-brand">Choose files</span> or drag them here</span>
-          <span className="mt-1 block text-[0.8125rem] text-muted">PDF, DOCX or PPTX · up to {MAX_MB} MB each · at most 5 files</span>
+          <span className="mt-1 block text-[0.8125rem] text-muted">{listOf(archives)}, up to {MAX_MB} MB each, at most 5 files</span>
         </span>
       )}
     </label>

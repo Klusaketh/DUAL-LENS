@@ -1,8 +1,8 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useRef, type ReactNode, type SyntheticEvent } from "react";
-import { Alert, Button } from "@/components/ui";
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { Alert, Button, inputStyle } from "@/components/ui";
 
 /**
  * Connects React state to the browser's <dialog>. Escape updates the state at once (the browser
@@ -66,24 +66,30 @@ export function Dialog({ open, title, description, onClose, wide = false, childr
 }
 
 /** Asks before a step that cannot be undone. Stays open when the server refuses it. */
-export function ConfirmDialog({ open, title, action, busy, error, onConfirm, onClose, children }: {
+export function ConfirmDialog({ open, title, action, confirmWord, busy, error, onConfirm, onClose, children }: {
   open: boolean;
   title: string;
   action: string;
+  confirmWord?: string;
   busy: boolean;
   error: string | null;
   onConfirm: () => void;
   onClose: () => void;
   children: ReactNode;
 }) {
+  const [typed, setTyped] = useState("");
+  useEffect(() => { if (!open) setTyped(""); }, [open]);
   return (
     <Dialog open={open} title={title} onClose={onClose}>
       <div className="space-y-5 text-sm text-soft">
         {children}
+        {confirmWord && <label className="block">Type <strong>{confirmWord}</strong> to confirm
+          <input className={inputStyle} autoComplete="off" value={typed} onChange={e => setTyped(e.target.value)} />
+        </label>}
         <Alert>{error}</Alert>
         <div className="flex flex-wrap justify-end gap-2">
           <Button look="secondary" onClick={onClose}>Cancel</Button>
-          <Button busy={busy} onClick={onConfirm}>{action}</Button>
+          <Button disabled={Boolean(confirmWord && typed.trim() !== confirmWord)} busy={busy} onClick={onConfirm}>{action}</Button>
         </div>
       </div>
     </Dialog>

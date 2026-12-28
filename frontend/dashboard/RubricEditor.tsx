@@ -88,7 +88,7 @@ export function RubricEditor({ hackathonId, draft, startFrom, onSaved, onCancel 
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5" onKeyDown={event => {
+    <form method="post" onSubmit={submit} className="space-y-5" onKeyDown={event => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
         if (!busy) event.currentTarget.requestSubmit();

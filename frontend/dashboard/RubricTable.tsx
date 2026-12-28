@@ -31,7 +31,7 @@ export function RubricTable({ rubric, guidance = false }: { rubric: Rubric; guid
                 <td className="hidden py-3.5 pr-4 sm:table-cell">
                   <span className="flex items-center gap-2">
                     <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-subtle">
-                      <span className="block h-full rounded-full bg-brand" style={{ width: `${share}%` }} />
+                      <span className="block h-full rounded-full bg-ink/70" style={{ width: `${share}%` }} />
                     </span>
                     <span className="w-9 text-right text-xs tabular-nums text-muted">{Math.round(share)}%</span>
                   </span>

@@ -12,7 +12,7 @@ function job(a: [Status, string | null], b: [Status, string | null], status: Eva
     model_id: `model-${slot}`, status: state, calculated_total: total,
   });
   return {
-    job_id: "job-1", attempt_number: 1, status, prompt_version: "v1", input_package_hash: "abc", input_truncated: false,
+    job_id: "job-1", attempt_number: 1, status, prompt_version: "v1", input_package_hash: "abc", input_truncated: false, redaction_summary: {},
     started_at: null, completed_at: null, evaluations: [side("A", a), side("B", b)],
   };
 }

@@ -42,7 +42,7 @@ Permissions are enforced in the **backend API** and the **database (RLS)**, not 
 | FR-AUTH-01 | Users can register and log in with email and password through Supabase Auth. | M |
 | FR-AUTH-02 | The backend verifies the Supabase access token (JWT) on every protected request. | M |
 | FR-AUTH-03 | A user's role is read from the `users` table on the server, never from data the client can edit. | M |
-| FR-AUTH-04 | New sign-ups get the `student` role. Only an administrator can grant organizer, evaluator or admin roles. | M |
+| FR-AUTH-04 | New sign-ups get the `student` role. Only an administrator can grant the organizer or admin role. The evaluator role comes from an administrator or from an accepted judge invitation (OD-42). | M |
 | FR-AUTH-05 | Protected frontend routes redirect to login when there is no valid session. | M |
 | FR-AUTH-06 | Users can log out, and can view and edit their own name. | M |
 | FR-AUTH-07 | Deactivated users cannot call any protected API. | S |
@@ -245,6 +245,8 @@ The MVP is complete only when all 18 conditions in spec Part 22 are demonstrated
 
 Advanced GitHub code analysis; running submitted code (even in a sandbox); video/audio/image understanding; RAG and embeddings; OCR; Redis/Celery *(OD-01 approved for prototype)*; Supabase Realtime *(OD-02 approved for prototype)*; PDF report export; large multi-hackathon scale; more than two AI providers; fine-tuning; ZIP uploads; malware scanning *(OD-19)*; amending finalized scores *(OD-24)*.
 
+Since then: malware scanning with ClamAV can be switched on (OD-63). ZIP uploads are built, but switched off until the team approves them (OD-72). Up to 20 files of a public GitHub repository are read, but no code is executed.
+
 ## 8. Team
 
 | S.No. | Student ID | Name |
@@ -256,4 +258,4 @@ Advanced GitHub code analysis; running submitted code (even in a sandbox); video
 | 5 | 2300040035 | Naishadh Vytla |
 | 6 | 2300031006 | Pathuri Lakshmi Pradeepthi |
 
-Individual responsibilities: **to be confirmed by the team.**
+Project roles: see `README.md`.

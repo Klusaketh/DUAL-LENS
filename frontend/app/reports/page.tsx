@@ -1,10 +1,11 @@
 "use client";
 
-import { ChartColumn, CircleCheckBig, ClipboardCheck, Download, FileText, Sigma } from "lucide-react";
+import { ChartColumn, CircleCheckBig, ClipboardCheck, Download, FileText, ScanSearch, Sigma } from "lucide-react";
 import { ErrorState } from "@/components/ErrorState";
-import { Alert, Badge, Button, Card, Empty, Loading, PageHeader, Stat, Table } from "@/components/ui";
+import { Alert, Badge, Button, ButtonLink, Card, Empty, Loading, PageHeader, Stat, Table } from "@/components/ui";
 import { allRows, meanScore, summarize } from "@/dashboard/overview";
 import { tooFarApart } from "@/dashboard/ScoreCells";
+import { ModelSettings } from "@/dashboard/Studies";
 import { StatusDistribution } from "@/dashboard/StatusDistribution";
 import { useOverview } from "@/dashboard/useOverview";
 import { api } from "@/lib/api";
@@ -41,62 +42,66 @@ function Reports() {
   return (
     <>
       {header}
+      {user?.role === "admin" && hackathons.length > 0 && <ModelSettings events={hackathons} />}
       <Alert>{error ?? downloadError}</Alert>
       <dl className="grid grid-cols-2 gap-x-8 gap-y-6 xl:grid-cols-4">
         <Stat label="Submissions" icon={FileText} value={numbers.submissions} note={`${numbers.submitted} handed in`} />
         <Stat label="Auto-finalized" icon={CircleCheckBig} value={autoShare === null ? "–" : `${autoShare}%`}
           note={finals.length ? `of ${finals.length} final results` : "No final results yet"} />
-        <Stat label="Pending human reviews" icon={ClipboardCheck} value={numbers.pendingReviews} note="Waiting for an evaluator" />
+        <Stat label="Waiting for a judge" icon={ClipboardCheck} value={numbers.pendingReviews} note="Across all hackathons" />
         <Stat label="Average final score" icon={Sigma} value={numbers.averageScore ? score(numbers.averageScore) : "–"}
           note={finals.length ? `From ${finals.length} final results` : "No final results yet"} />
       </dl>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Card title="Evaluation distribution" description="Final scores out of 100, by band.">
+      <div className="grid items-start gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        <Card title="Final scores" description="How many projects are in each band, out of 100 marks.">
           {finals.length === 0 ? <Empty icon={ChartColumn}>Final scores appear after the first finalized result.</Empty> : (
             <Columns bands={SCORE_BANDS.map(([from, to, name]) => ({ name, count: finals.filter((value) => Number(value) >= from && Number(value) < to).length }))} />
           )}
         </Card>
-        <Card title="Model agreement" description="How far apart the totals of evaluator A and B were.">
+        <Card title="Distance between the evaluators" description="How many marks apart the totals of A and B were.">
           {compared.length === 0 ? <Empty icon={ChartColumn}>Nothing has been compared yet.</Empty> : <Agreement rows={compared} />}
+        </Card>
+        <Card title="Where the projects stand">
+          {numbers.submissions > 0 ? <StatusDistribution reports={reports} /> : <Empty icon={FileText}>No submissions yet.</Empty>}
         </Card>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <Card title="Submission statistics" description="All submissions by their current state.">
-          {numbers.submissions > 0 ? <StatusDistribution reports={reports} /> : <Empty icon={FileText}>No submissions yet.</Empty>}
-        </Card>
-        <Card flush title="Hackathon performance" description="Download a CSV file with every result of a hackathon.">
-          <Table head={["Hackathon", "Status", "Submissions", "Final results", "Human reviews", "Average", ""]}>
-            {hackathons.map((hackathon) => {
-              const report = reports.find((item) => item.hackathon_id === hackathon.id);
-              const own = report?.submissions ?? [];
-              const ownFinals = own.flatMap((row) => (row.final_score ? [row.final_score] : []));
-              const average = meanScore(ownFinals);
-              return (
-                <tr key={hackathon.id}>
-                  <td className="min-w-44 font-medium">{hackathon.title}</td>
-                  <td><Badge status={hackathon.status} /></td>
-                  <td className="tabular-nums text-soft">{report?.total_submissions ?? 0}</td>
-                  <td className="tabular-nums text-soft">{ownFinals.length}</td>
-                  <td className="whitespace-nowrap tabular-nums text-soft">
-                    {report ? `${report.manual_review_required} pending · ${report.manually_finalized} decided` : "–"}
-                  </td>
-                  <td className="font-semibold tabular-nums">{average ? score(average) : "–"}</td>
-                  <td className="text-right">
-                    {(report?.total_submissions ?? 0) > 0 && (
-                      <Button look="ghost" size="sm" disabled={busy} aria-label={`Download the CSV file of ${hackathon.title}`}
-                        onClick={() => run(() => api.download(`/reports/hackathons/${hackathon.id}/export.csv`, `${hackathon.title}.csv`))}>
-                        <Download aria-hidden className="size-4" /> CSV
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </Table>
-        </Card>
-      </div>
+      <Card flush title="Hackathons" description="Look for similar projects, or download every result as a CSV file.">
+        <Table head={["Hackathon", "Status", "Submissions", "Final results", "Judge decisions", "Average", ""]}>
+          {hackathons.map((hackathon) => {
+            const report = reports.find((item) => item.hackathon_id === hackathon.id);
+            const own = report?.submissions ?? [];
+            const ownFinals = own.flatMap((row) => (row.final_score ? [row.final_score] : []));
+            const average = meanScore(ownFinals);
+            return (
+              <tr key={hackathon.id}>
+                <td className="min-w-44 font-medium">{hackathon.title}</td>
+                <td><Badge status={hackathon.status} /></td>
+                <td className="tabular-nums text-soft">{report?.total_submissions ?? 0}</td>
+                <td className="tabular-nums text-soft">{ownFinals.length}</td>
+                <td className="whitespace-nowrap tabular-nums text-soft">
+                  {report ? `${report.manual_review_required} open, ${report.manually_finalized} decided` : "–"}
+                </td>
+                <td className="font-semibold tabular-nums">{average ? score(average) : "–"}</td>
+                <td className="whitespace-nowrap text-right">
+                  {(report?.total_submissions ?? 0) > 1 && (
+                    <ButtonLink look="ghost" size="sm" href={`/reports/similarity/${hackathon.id}`} aria-label={`Similar projects of ${hackathon.title}`}>
+                      <ScanSearch aria-hidden className="size-4" /> Similar
+                    </ButtonLink>
+                  )}
+                  {(report?.total_submissions ?? 0) > 0 && (
+                    <Button look="ghost" size="sm" disabled={busy} aria-label={`Download the CSV file of ${hackathon.title}`}
+                      onClick={() => run(() => api.download(`/reports/hackathons/${hackathon.id}/export.csv`, `${hackathon.title}.csv`))}>
+                      <Download aria-hidden className="size-4" /> CSV
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </Table>
+      </Card>
     </>
   );
 }
@@ -109,7 +114,7 @@ function Columns({ bands }: { bands: { name: string; count: number }[] }) {
       {bands.map((band) => (
         <li key={band.name} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
           <span className="text-sm font-semibold tabular-nums">{band.count}</span>
-          <span aria-hidden className={`w-full max-w-12 rounded-t-md ${band.count ? "bg-brand" : "bg-subtle"}`}
+          <span aria-hidden className={`w-full max-w-12 rounded-t ${band.count ? "bg-ink/80" : "bg-subtle"}`}
             style={{ height: `${Math.max(2, (band.count / highest) * 100)}%` }} />
           <span className="whitespace-nowrap text-xs text-muted">{band.name}</span>
         </li>
@@ -148,7 +153,7 @@ function Agreement({ rows }: { rows: ReportRow[] }) {
           </div>
         ))}
       </dl>
-      <p className="text-xs text-muted">Bands up to 5 marks are allowed for automatic finalization (green).</p>
+      <p className="text-xs text-muted">Up to 5 marks apart, the rule can finalize a project by itself (green).</p>
     </div>
   );
 }

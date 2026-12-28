@@ -6,6 +6,8 @@ import { Shell } from "@/components/Shell";
 import { AuthProvider } from "@/lib/auth";
 import { HealthProvider } from "@/lib/health";
 import "./globals.css";
+import "@/presentation/stage.css";
+import "@/presentation/demo.css";
 
 export const metadata: Metadata = {
   title: { default: "Dual Lens", template: "%s | Dual Lens" },
@@ -13,6 +15,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = { themeColor: "#ffffff" };
+
+/** Pages are built for each view, because the Content Security Policy needs a new number every time (proxy.ts). */
+export const dynamic = "force-dynamic";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -8,7 +8,13 @@ from app.api.deps import Db
 from app.models import Hackathon, Rubric, User
 from app.models.enums import UserRole
 from app.schemas.hackathons import RubricIn, RubricOut
-from app.security.permissions import CurrentUser, OrganizerUser, get_owned_hackathon, get_visible_hackathon
+from app.security.permissions import (
+    CurrentUser,
+    OrganizerUser,
+    get_owned_hackathon,
+    get_visible_hackathon,
+    hidden,
+)
 from app.services import rubric_service
 from app.utils.errors import InvalidStateError, NotFoundError
 
@@ -17,9 +23,10 @@ router = APIRouter(tags=["Rubrics"])
 
 def _get_owned_rubric(db: Session, user: User, rubric_id: uuid.UUID) -> tuple[Hackathon, Rubric]:
     rubric = db.get(Rubric, rubric_id, with_for_update=True)
-    if rubric is None:
-        raise NotFoundError("Rubric not found.")
-    return get_owned_hackathon(db, user, rubric.hackathon_id), rubric
+    hackathon = db.get(Hackathon, rubric.hackathon_id) if rubric else None
+    if rubric is None or hackathon is None or hackathon.created_by != user.id:
+        raise hidden("Rubric not found.", rubric)
+    return hackathon, rubric
 
 
 @router.post("/hackathons/{hackathon_id}/rubrics", status_code=201, response_model=RubricOut)
@@ -41,11 +48,14 @@ def list_rubrics(hackathon_id: uuid.UUID, user: CurrentUser, db: Db) -> list[Rub
 @router.get("/rubrics/{rubric_id}", response_model=RubricOut)
 def get_rubric(rubric_id: uuid.UUID, user: CurrentUser, db: Db) -> Rubric:
     rubric = db.get(Rubric, rubric_id)
-    if rubric is None:
-        raise NotFoundError("Rubric not found.")
-    hackathon = get_visible_hackathon(db, user, rubric.hackathon_id)
-    if user.role == UserRole.STUDENT and hackathon.active_rubric_id != rubric.id:
-        raise NotFoundError("Rubric not found.")
+    try:
+        hackathon = get_visible_hackathon(db, user, rubric.hackathon_id) if rubric else None
+    except NotFoundError:
+        hackathon = None
+    if rubric is None or hackathon is None or (
+        user.role == UserRole.STUDENT and hackathon.active_rubric_id != rubric.id
+    ):
+        raise hidden("Rubric not found.", rubric)
     return rubric
 
 

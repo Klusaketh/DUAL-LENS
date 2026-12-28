@@ -72,7 +72,7 @@ function stepFor(hackathon: Hackathon, report: HackathonReport): { text: string;
   const waiting = report.awaiting_evaluations;
   if (waiting > 0) return { text: `Start the evaluation of ${waiting} ${waiting === 1 ? "project" : "projects"}`, urgent: true };
   const reviews = report.manual_review_required;
-  if (reviews > 0) return { text: `${reviews} ${reviews === 1 ? "project waits" : "projects wait"} for a human evaluator`, urgent: false };
+  if (reviews > 0) return { text: `${reviews} ${reviews === 1 ? "project waits" : "projects wait"} for a judge`, urgent: false };
   if (hackathon.status === "evaluating") return { text: "Release the results to the students", urgent: true };
   return null;
 }
@@ -90,4 +90,11 @@ export function meanScore(values: string[]): string | null {
   if (values.length === 0) return null;
   const total = values.reduce((sum, value) => sum + thousandths(value), 0);
   return (Math.round(total / values.length / 10) / 100).toFixed(2);
+}
+
+/** Final results from the best to the last. Equal scores share a place: 1, 2, 2, 4. */
+export function ranking(rows: ReportRow[]): { place: number; row: ReportRow }[] {
+  const finals = rows.filter((row) => row.final_score !== null)
+    .sort((a, b) => thousandths(b.final_score!) - thousandths(a.final_score!) || a.project_title.localeCompare(b.project_title));
+  return finals.map((row) => ({ row, place: 1 + finals.filter((other) => thousandths(other.final_score!) > thousandths(row.final_score!)).length }));
 }

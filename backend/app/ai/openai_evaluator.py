@@ -85,6 +85,7 @@ class OpenAIEvaluator(BaseEvaluator):
         return ProviderReply(
             output_text=response.output_text,
             raw_response=raw_response,
+            model_id=response.model,
             input_tokens=response.usage.input_tokens if response.usage else None,
             output_tokens=response.usage.output_tokens if response.usage else None,
         )

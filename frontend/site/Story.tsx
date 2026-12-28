@@ -1,10 +1,9 @@
-import { ArrowRight, Check, Lock, SearchCheck, UserCheck } from "lucide-react";
+import { ArrowRight, Lock, SearchCheck, UserCheck } from "lucide-react";
 import Link from "next/link";
-import { Logo } from "@/components/Logo";
-import { SlotMark } from "@/components/ui";
-import { darkButton, SECTIONS, WIDTH } from "@/site/nav";
+import { Brand } from "@/components/Logo";
+import { SECTIONS, WIDTH } from "@/site/nav";
 import { PlatformLink } from "@/site/PlatformLink";
-import { SectionIndex } from "@/site/SectionIndex";
+import { Rings } from "@/components/Rings";
 
 const heading = "text-balance text-[clamp(2rem,4.2vw,3.25rem)] font-semibold leading-[1.05] tracking-[-0.035em]";
 
@@ -21,20 +20,16 @@ export function Problem() {
     <section id="problem" className="scroll-mt-16 border-t border-line">
       <div className={`${WIDTH} grid gap-14 py-24 sm:py-32 lg:grid-cols-12 lg:gap-10`}>
         <div className="lg:col-span-5">
-          <SectionIndex number="01" name="The problem" />
-          <h2 className={`reveal mt-8 ${heading}`}>Every project is different. Its score should not depend on who happens to read it.</h2>
+          <h2 className={heading}>Different projects need a consistent standard.</h2>
         </div>
-        <ol className="lg:col-span-6 lg:col-start-7 lg:pt-16">
-          {DIFFICULTIES.map(([title, text], index) => (
-            <li key={title} className="reveal grid grid-cols-[3rem_1fr] gap-x-4 border-t border-line py-7 last:border-b">
-              <span className="font-mono text-sm text-muted">({["i", "ii", "iii"][index]})</span>
-              <div>
-                <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
-                <p className="mt-2 leading-relaxed text-soft">{text}</p>
-              </div>
+        <ul className="lg:col-span-6 lg:col-start-7">
+          {DIFFICULTIES.map(([title, text]) => (
+            <li key={title} className="border-t border-line py-7 first:border-t-0 first:pt-0">
+              <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
+              <p className="mt-2 leading-relaxed text-soft">{text}</p>
             </li>
           ))}
-        </ol>
+        </ul>
       </div>
     </section>
   );
@@ -44,19 +39,18 @@ export function Problem() {
 
 export function Approach() {
   return (
-    <section id="approach" className="scroll-mt-16 bg-ink text-white">
+    <section id="approach" className="scroll-mt-16 bg-frame text-white">
       <div className={`${WIDTH} py-24 sm:py-32`}>
-        <SectionIndex number="02" name="The approach" inverse />
-        <h2 className="reveal mt-8 max-w-4xl text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.04em]">
-          Two independent readings. <span className="text-white/45">One fixed rule.</span> A person when they disagree.
+        <h2 className="max-w-4xl text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.04em]">
+          When does a judge step in?
         </h2>
         <div className="mt-20">
           <ApproachRow glyph={<ParallelGlyph />} title="Independent evaluation"
-            text="OpenAI and Anthropic Claude each receive the same frozen input package in a separate request. Neither ever sees the other's answer." />
+            text="Each evaluator receives the same evidence in a separate request. Neither sees the other’s answer." />
           <ApproachRow glyph={<span className="font-mono text-xl tracking-tight text-white">|A − B| ≤ 5</span>} title="Deterministic verification"
             text="Plain Python, no AI. Both answers are validated, every total is recalculated on the server and the absolute difference is compared with the limit." />
           <ApproachRow glyph={<HumanGlyph />} title="Human oversight"
-            text="A difference above 5 marks, or an invalid or incomplete result, goes to an assigned human evaluator, who must write a justification. The AI results stay stored unchanged." />
+            text="A difference above 5 marks, or an invalid or incomplete result, goes to an assigned judge, who must write a reason. The AI results stay stored unchanged." />
         </div>
       </div>
     </section>
@@ -65,7 +59,7 @@ export function Approach() {
 
 function ApproachRow({ glyph, title, text }: { glyph: React.ReactNode; title: string; text: string }) {
   return (
-    <div className="reveal grid gap-6 border-t border-white/15 py-9 md:grid-cols-12 md:gap-10">
+    <div className="grid gap-6 border-t border-white/15 py-9 md:grid-cols-12 md:gap-10">
       <div className="flex h-12 items-center md:col-span-4">{glyph}</div>
       <h3 className="text-xl font-semibold tracking-tight md:col-span-3">{title}</h3>
       <p className="leading-relaxed text-white/70 md:col-span-5">{text}</p>
@@ -77,9 +71,9 @@ function ApproachRow({ glyph, title, text }: { glyph: React.ReactNode; title: st
 function ParallelGlyph() {
   return (
     <svg aria-hidden viewBox="0 0 200 40" className="h-10 w-48" fill="none">
-      <path d="M6 12H194" stroke="#8ea6f6" strokeWidth="1.5" />
-      <path d="M6 28H194" stroke="#b3a7e0" strokeWidth="1.5" />
-      {[[6, 12, "#8ea6f6"], [194, 12, "#8ea6f6"], [6, 28, "#b3a7e0"], [194, 28, "#b3a7e0"]].map(([x, y, colour]) => (
+      <path d="M6 12H194" stroke="#7f9cff" strokeWidth="1.5" />
+      <path d="M6 28H194" stroke="#e58ad3" strokeWidth="1.5" />
+      {[[6, 12, "#7f9cff"], [194, 12, "#7f9cff"], [6, 28, "#e58ad3"], [194, 28, "#e58ad3"]].map(([x, y, colour]) => (
         <circle key={`${x}${y}`} cx={x} cy={y} r="3.5" fill={String(colour)} />
       ))}
     </svg>
@@ -100,14 +94,14 @@ function HumanGlyph() {
 // --- 05 Capabilities ----------------------------------------------------------------------------
 
 const CAPABILITIES = [
-  ["Hackathon management", "Deadlines, open and closed submissions, assigned human evaluators."],
-  ["Project submissions", "Drafts, GitHub and demo links, PDF, DOCX and PPTX uploads with text extraction."],
+  ["Hackathon management", "Deadlines, teams, judges by invitation, and one clear next step at every moment."],
+  ["Project submissions", "PDF, DOCX and PPTX documents, and code from a public GitHub repository, read once and never run."],
   ["Versioned rubrics", "Criteria with maximum marks. An approved version is locked."],
-  ["Independent AI evaluation", "Adapters for OpenAI and Anthropic Claude. The prototype runs in mock mode."],
+  ["Independent AI evaluation", "Each evaluator scores the same evidence separately. Demo mode uses scripted scores."],
   ["Score verification", "Validation, server-side totals and the inclusive 5-mark limit."],
-  ["Human review workspace", "Both results side by side, own scores and a required justification."],
+  ["Judge workspace", "Both results, slides and code side by side. Team names stay hidden."],
   ["Evidence and feedback", "Feedback for every criterion, with quotes checked against the documents."],
-  ["Audit trail and reporting", "A hash-chained log, result reports and CSV export."],
+  ["Results and records", "Ranking, certificates, appeals, CSV export and a log that cannot be changed."],
 ];
 
 const PREVIEW_ROWS = [
@@ -123,17 +117,16 @@ export function Capabilities() {
       <div className={`${WIDTH} py-24 sm:py-32`}>
         <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-5">
-            <SectionIndex number="05" name="Capabilities" />
-            <h2 className={`reveal mt-8 ${heading}`}>What the platform does today.</h2>
+            <h2 className={heading}>What the platform does today.</h2>
           </div>
-          <p className="reveal max-w-xl self-end leading-relaxed text-soft lg:col-span-6 lg:col-start-7">
-            Everything on this page works in the prototype. AI evaluations currently run in mock mode with scripted answers;
-            the adapters for real providers exist but have not been run against live models yet.
+          <p className="max-w-xl self-end leading-relaxed text-soft lg:col-span-6 lg:col-start-7">
+            Everything here is built and tested with scripted AI answers. The connection to the real AI models is ready,
+            but it has not been tested with live models yet.
           </p>
         </div>
 
         <div className="mt-16 grid gap-5 lg:grid-cols-12">
-          <Preview className="lg:col-span-7" title="Comparison workspace" caption="Interface preview · example data">
+          <Preview className="lg:col-span-7" title="Comparison workspace" caption="Example data">
             <div className="divide-y divide-line">
               {PREVIEW_ROWS.map(([name, a, b, max, flagged]) => (
                 <div key={name} className={`grid grid-cols-[minmax(0,1fr)_2.25rem_minmax(5rem,9rem)_2.25rem] items-center gap-3 px-4 py-3 text-sm ${flagged ? "bg-warning-bg/70" : ""}`}>
@@ -167,7 +160,7 @@ export function Capabilities() {
               </ul>
               <div aria-hidden className="flex h-1.5 gap-0.5 px-4 pb-4">
                 {[20, 25, 20, 15, 10, 10].map((weight, index) => (
-                  <span key={index} style={{ flexGrow: weight }} className={`basis-0 rounded-full ${index % 2 ? "bg-brand-2" : "bg-brand"}`} />
+                  <span key={index} style={{ flexGrow: weight }} className="basis-0 rounded-full bg-ink/70" />
                 ))}
               </div>
             </Preview>
@@ -188,7 +181,7 @@ export function Capabilities() {
                   {index > 0 && <ArrowRight aria-hidden className="hidden size-4 shrink-0 text-line-strong sm:block" />}
                   <span className="flex-1 rounded-lg border border-line bg-canvas px-3.5 py-2.5 text-sm">
                     <span className="font-mono text-xs text-muted">#{number}</span> <span className="ml-1 font-medium">{action}</span>
-                    <span className="mt-0.5 block font-mono text-[0.6875rem] text-muted">hash {hash}… ← previous</span>
+                    <span className="mt-0.5 block font-mono text-[0.6875rem] text-muted">hash {hash}…, linked to the one before</span>
                   </span>
                 </li>
               ))}
@@ -197,18 +190,15 @@ export function Capabilities() {
         </div>
 
         <ul className="mt-16 grid border-t border-line sm:grid-cols-2">
-          {CAPABILITIES.map(([title, text], index) => (
-            <li key={title} className="reveal grid grid-cols-[2.5rem_1fr] gap-x-3 border-b border-line py-5 sm:odd:pr-8 sm:even:border-l sm:even:pl-8">
-              <span className="font-mono text-xs leading-6 text-muted">{String(index + 1).padStart(2, "0")}</span>
-              <div>
-                <h3 className="font-semibold tracking-tight">{title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-soft">{text}</p>
-              </div>
+          {CAPABILITIES.map(([title, text]) => (
+            <li key={title} className="border-b border-line py-5 sm:odd:pr-8 sm:even:border-l sm:even:pl-8">
+              <h3 className="font-semibold tracking-tight">{title}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-soft">{text}</p>
             </li>
           ))}
         </ul>
-        <p className="reveal mt-6 font-mono text-xs text-muted">
-          Planned, not built yet: Supabase for the database, login and file storage · evaluations with live AI models · public deployment.
+        <p className="mt-6 text-sm text-muted">
+          Still to be tested with real services: live AI models, hosted accounts and a public server.
         </p>
       </div>
     </section>
@@ -217,14 +207,12 @@ export function Capabilities() {
 
 function Preview({ title, caption, className = "", children }: { title: string; caption: string; className?: string; children: React.ReactNode }) {
   return (
-    <figure className={`reveal overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgb(23_25_29/0.03)] transition-[box-shadow,transform] duration-500 hover:-translate-y-0.5 hover:shadow-[0_16px_40px_rgb(23_25_29/0.07)] ${className}`}>
+    <figure className={`overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgb(23_25_29/0.03)] ${className}`}>
       <div className="flex items-center gap-1.5 border-b border-line bg-canvas px-4 py-2.5">
-        <span aria-hidden className="size-2 rounded-full bg-line-strong" />
-        <span aria-hidden className="size-2 rounded-full bg-line-strong" />
-        <span className="ml-2 text-xs font-medium text-soft">{title}</span>
+        <span className="text-[0.8125rem] font-medium">{title}</span>
       </div>
       {children}
-      <figcaption className="border-t border-line px-4 py-2.5 font-mono text-[0.6875rem] text-muted">{caption}</figcaption>
+      <figcaption className="border-t border-line px-4 py-2.5 text-xs text-muted">{caption}</figcaption>
     </figure>
   );
 }
@@ -236,7 +224,7 @@ const TRUST = [
   ["Independent evaluations", "Two providers, two separate requests, one identical input package. One evaluator never reviews the other."],
   ["Evidence references", "Each criterion score cites quotes from the documents. An answer with a quote that cannot be found is never used automatically."],
   ["Deterministic verification", "Plain Python rules with exact decimal arithmetic. The limit is inclusive: exactly 5 marks is still eligible."],
-  ["Human review", "Flagged cases need an assigned evaluator, new criterion scores and a written justification. Final results cannot be edited."],
+  ["A judge when needed", "A judge gives own scores for every criterion and a written reason. Final results cannot be edited."],
   ["Audit history", "Evaluations, decisions and human actions are written to an append-only, hash-chained log."],
 ];
 
@@ -246,9 +234,8 @@ export function Trust() {
       <div className={`${WIDTH} grid gap-14 py-24 sm:py-32 lg:grid-cols-12 lg:gap-10`}>
         <div className="lg:col-span-4">
           <div className="lg:sticky lg:top-28">
-            <SectionIndex number="06" name="Trust and accountability" />
-            <h2 className={`reveal mt-8 ${heading}`}>Every score can be traced back.</h2>
-            <aside className="reveal mt-10 border-l-2 border-warning pl-4 text-sm leading-relaxed text-soft">
+            <h2 className={heading}>Every score can be traced back.</h2>
+            <aside className="mt-10 border-l-2 border-warning pl-4 text-sm leading-relaxed text-soft">
               <p className="font-semibold text-ink">What Dual Lens does not claim</p>
               <p className="mt-2">
                 It does not guarantee a correct score. Two agreeing models can both be wrong, and a difference within
@@ -259,11 +246,9 @@ export function Trust() {
           </div>
         </div>
         <dl className="lg:col-span-7 lg:col-start-6">
-          {TRUST.map(([title, text], index) => (
-            <div key={title} className="reveal grid gap-2 border-t border-line py-7 last:border-b sm:grid-cols-[14rem_1fr] sm:gap-8">
-              <dt className="flex items-baseline gap-3 font-semibold tracking-tight">
-                <span className="font-mono text-xs font-normal text-muted">{String(index + 1).padStart(2, "0")}</span>{title}
-              </dt>
+          {TRUST.map(([title, text]) => (
+            <div key={title} className="grid gap-2 border-t border-line py-7 last:border-b sm:grid-cols-[14rem_1fr] sm:gap-8">
+              <dt className="font-semibold tracking-tight">{title}</dt>
               <dd className="leading-relaxed text-soft">{text}</dd>
             </div>
           ))}
@@ -277,21 +262,15 @@ export function Trust() {
 
 export function FinalCta() {
   return (
-    <section className="relative overflow-hidden border-t border-line">
-      <svg aria-hidden viewBox="0 0 1200 400" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 size-full" fill="none">
-        <path className="reveal-draw" pathLength={1} d="M-20 70C380 70 560 210 860 210H1220" stroke="var(--color-eval-a)" strokeOpacity="0.5" strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
-        <path className="reveal-draw" pathLength={1} d="M-20 350C380 350 560 210 860 210" stroke="var(--color-eval-b)" strokeOpacity="0.5" strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <div className={`${WIDTH} relative py-28 sm:py-36`}>
-        <h2 className="reveal max-w-4xl text-[clamp(2.5rem,6vw,5.25rem)] font-semibold leading-[0.98] tracking-[-0.045em]">
-          Better Decisions Begin With Better Perspectives<span className="text-brand">.</span>
+    <section className="on-frame relative overflow-hidden bg-frame text-frame-ink">
+      <Rings distance={150} count={34} gap={9} strokeWidth={1} className="absolute left-1/2 top-1/2 hidden w-[46rem] max-w-none -translate-y-1/2 translate-x-[8%] md:block" />
+      <div className={`${WIDTH} relative py-24 sm:py-32`}>
+        <h2 className="max-w-[34rem] text-balance text-[clamp(2.25rem,4.6vw,3.75rem)] font-semibold leading-[1.02] tracking-[-0.045em]">
+          Better decisions begin with better perspectives.
         </h2>
-        <div className="reveal mt-12 flex flex-wrap items-center gap-x-8 gap-y-4">
-          <PlatformLink className={`${darkButton} h-12 px-7`}>
-            Explore Dual Lens <ArrowRight aria-hidden className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-          </PlatformLink>
-          <p className="flex items-center gap-2 text-sm text-muted"><Check aria-hidden className="size-4 text-success" /> Access needs an account for your role.</p>
-        </div>
+        <PlatformLink className="mt-10 inline-flex h-11 items-center rounded-lg bg-frame-ink px-6 text-sm font-medium text-frame transition-colors hover:bg-white" signedIn="Open dashboard">
+          Log in
+        </PlatformLink>
       </div>
     </section>
   );
@@ -299,25 +278,19 @@ export function FinalCta() {
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line">
-      <div className={`${WIDTH} grid gap-10 py-14 md:grid-cols-12`}>
-        <div className="md:col-span-5">
-          <Logo />
-          <p className="mt-4 text-sm text-soft">Two Perspectives. One Fair Evaluation.</p>
-          <p className="mt-6 flex items-center gap-2 text-xs text-muted">
-            <SlotMark slot="A" className="size-4 text-[0.5625rem]" /><SlotMark slot="B" className="size-4 text-[0.5625rem]" />
-            Evaluator A is always blue, evaluator B always violet.
-          </p>
+    <footer className="bg-frame text-frame-soft">
+      <div className={`${WIDTH} flex flex-wrap items-start justify-between gap-x-16 gap-y-8 border-t border-frame-line py-12`}>
+        <div className="max-w-sm">
+          <div className="text-frame-ink"><Brand /></div>
+          <p className="mt-4 text-sm leading-relaxed">AI scores support human judgement. They do not replace it, and two evaluators that agree can still both be wrong.</p>
+          <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm">
+            A project of Team Deep Spark
+          </div>
         </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-8 gap-y-2.5 text-sm md:col-span-4 md:col-start-7">
-          {SECTIONS.map((item) => <a key={item.href} href={item.href} className="text-soft transition-colors hover:text-ink">{item.text}</a>)}
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-7 gap-y-2.5 text-sm">
+          {SECTIONS.map((item) => <a key={item.href} href={item.href} className="transition-colors hover:text-frame-ink">{item.text}</a>)}
+          <Link href="/privacy" className="transition-colors hover:text-frame-ink">Privacy</Link>
         </nav>
-        <div className="text-sm md:col-span-2">
-          <Link href="/login" className="font-medium text-ink underline-offset-4 hover:underline">Log in</Link>
-        </div>
-      </div>
-      <div className="border-t border-line">
-        <p className={`${WIDTH} py-6 font-mono text-[0.6875rem] text-muted`}>© 2026 Dual Lens · Prototype · AI evaluations run in mock mode</p>
       </div>
     </footer>
   );

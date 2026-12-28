@@ -97,7 +97,7 @@ function CreateForm({ onCancel }: { onCancel: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form method="post" onSubmit={submit} className="space-y-4">
       <Field label="Title"><input {...bind("title")} required minLength={3} maxLength={200} autoFocus /></Field>
       <Field label="Short description (optional)"><input {...bind("description")} maxLength={5000} /></Field>
       <Field label="Problem statement" hint="Both AI evaluators read this text.">

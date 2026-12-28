@@ -27,6 +27,13 @@ class VerificationResult(CreatedAt, Base):
             "AND CAST(difference AS REAL) <= CAST(threshold AS REAL))",
             name="eligible_is_possible",
         ),
+        # The limit of 5 marks is an approved rule and never a setting.
+        CheckConstraint("CAST(threshold AS REAL) = 5", name="limit_is_fixed"),
+        CheckConstraint(
+            "difference IS NULL OR (total_a IS NOT NULL AND total_b IS NOT NULL AND CAST(difference AS REAL) = "
+            "abs(CAST(total_a AS REAL) - CAST(total_b AS REAL)))",
+            name="difference_is_exact",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -76,6 +83,7 @@ class ManualReview(CreatedAt, Base):
     reviewer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     final_score: Mapped[Decimal | None] = mapped_column(ExactDecimal(7, 3))
     justification: Mapped[str | None] = mapped_column(Text)
+    student_feedback: Mapped[str | None] = mapped_column(Text)
     idempotency_key: Mapped[str | None] = mapped_column(String(100), unique=True)
     finalized_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 

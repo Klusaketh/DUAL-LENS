@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Db, Paging
-from app.models import Hackathon, HackathonEvaluator, Rubric, Submission, Team, TeamMember, User
+from app.models import Hackathon, HackathonEvaluator, Rubric, Submission, Team, TeamMember
 from app.models.enums import HackathonStatus, SubmissionStatus, UserRole
 from app.schemas.common import Page
 from app.schemas.hackathons import (
@@ -97,14 +97,12 @@ def update_hackathon(hackathon_id: uuid.UUID, data: HackathonUpdate, user: Organ
 
 @router.get("/hackathons/{hackathon_id}/evaluators")
 def list_evaluators(hackathon_id: uuid.UUID, user: OrganizerUser, db: Db) -> EvaluatorsOut:
-    """Assigned evaluators, and the ones the organizer can still assign."""
+    """Assigned judges, and the ones this organizer already works with and can still assign."""
     get_owned_hackathon(db, user, hackathon_id)
     assigned_ids = set(
         db.scalars(select(HackathonEvaluator.user_id).where(HackathonEvaluator.hackathon_id == hackathon_id))
     )
-    evaluators = db.scalars(
-        select(User).where(User.role == UserRole.EVALUATOR, User.is_active).order_by(User.full_name)
-    ).all()
+    evaluators = hackathon_service.known_judges(db, user)
     return EvaluatorsOut(
         assigned=[PersonOut.model_validate(e) for e in evaluators if e.id in assigned_ids],
         available=[PersonOut.model_validate(e) for e in evaluators if e.id not in assigned_ids],
@@ -131,7 +129,7 @@ def list_teams(hackathon_id: uuid.UUID, user: CurrentUser, db: Db) -> list[TeamO
     if user.role == UserRole.STUDENT:
         query = query.join(TeamMember).where(TeamMember.user_id == user.id)
     elif user.role == UserRole.EVALUATOR:
-        raise PermissionDeniedError("Your role is not allowed to do this.")
+        raise PermissionDeniedError("Your role is not allowed to do this.", reason="role")
     teams = db.scalars(query).all()
     if user.role == UserRole.STUDENT:
         return [team_out(team) for team in teams]

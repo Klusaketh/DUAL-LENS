@@ -18,9 +18,9 @@ export function FinalResultCard({ final, criteria, reviewer, justification }: {
         <span className="text-[2.5rem] font-semibold leading-none tracking-tight tabular-nums">{final.display_score}</span>
         <span className="text-sm text-muted">/ 100</span>
       </p>
-      <p className={`mt-3 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${human ? "bg-eval-b-bg text-brand-2-ink" : "bg-success-bg text-success-ink"}`}>
+      <p className={`mt-3 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${human ? "bg-human-bg text-human" : "bg-success-bg text-success-ink"}`}>
         <Icon aria-hidden className="size-3.5" />
-        {human ? `Human decision by ${reviewer ?? "an evaluator"}` : `Automatic · ${policyText(final.aggregation_method).replace("Final score: ", "")}`}
+        {human ? `Decided by ${reviewer ?? "a judge"}` : `Automatic, ${policyText(final.aggregation_method).replace("Final score: ", "")}`}
       </p>
       <p className="mt-2 text-xs text-muted">Finalized {dateTime(final.finalized_at)}</p>
       {criteria.length > 0 && (

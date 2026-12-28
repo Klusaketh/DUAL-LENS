@@ -5,9 +5,12 @@ import { useParams } from "next/navigation";
 import { useRef } from "react";
 import { ErrorState } from "@/components/ErrorState";
 import { Alert, Badge, Button, Card, Loading, PageHeader, type Crumb } from "@/components/ui";
+import { SourceReview } from "@/reviews/SourceReview";
+import { Consistency } from "@/dashboard/Studies";
 import { AuditTrail } from "@/evaluations/AuditTrail";
 import { CriteriaComparison } from "@/evaluations/CriteriaComparison";
 import { EvaluatorPanel } from "@/evaluations/EvaluatorPanel";
+import { EvidencePackageCard } from "@/evaluations/EvidencePackageCard";
 import { FinalResultCard } from "@/evaluations/FinalResultCard";
 import { VerificationSummary } from "@/evaluations/VerificationSummary";
 import { api } from "@/lib/api";
@@ -62,7 +65,7 @@ function Comparison() {
       <PageHeader
         breadcrumbs={breadcrumbs}
         title={submission.project_title}
-        description={`${submission.team_name} · ${submission.hackathon_title}${submission.submitted_at ? ` · Submitted ${dateTime(submission.submitted_at)}` : ""}`}
+        description={`${submission.team_name} in ${submission.hackathon_title}${submission.submitted_at ? `, handed in ${dateTime(submission.submitted_at)}` : ""}`}
         actions={
           <>
             <Badge status={submission.status} />
@@ -73,6 +76,7 @@ function Comparison() {
         }
       />
       <Alert>{actionError ?? error}</Alert>
+      {user?.role === "admin" && verification && evaluated && <Consistency key={submissionId} id={submissionId} />}
       {submission.status !== "draft" && <VerificationSummary submissionId={submissionId} waitForStart onSettled={reload} />}
       {evaluated && (
         <div className="grid gap-5 md:grid-cols-2">
@@ -90,6 +94,8 @@ function Comparison() {
             <ProjectText submission={submission} />
             <div className="mt-5"><SubmissionDocuments submission={submission} /></div>
           </Card>
+          {evaluated && <SourceReview id={submissionId} />}
+          {evaluated && <EvidencePackageCard submissionId={submissionId} />}
         </div>
         <div className="space-y-6">
           {report.final_result && (

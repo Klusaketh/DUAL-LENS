@@ -48,7 +48,7 @@ export function TeamSection({ hackathon, team, onChange }: {
         </ul>
       )}
       {hackathon.registration_open && (!team || isLeader) && (
-        <form onSubmit={submit} className={`space-y-3 ${team ? "mt-4 border-t border-line pt-4" : ""}`}>
+        <form method="post" onSubmit={submit} className={`space-y-3 ${team ? "mt-4 border-t border-line pt-4" : ""}`}>
           <Field label={team ? "Add a student by email" : "Team name"}>
             <input className={inputStyle} type={team ? "email" : "text"} required minLength={2} value={text}
               onChange={(event) => setText(event.target.value)} />

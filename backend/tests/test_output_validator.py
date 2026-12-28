@@ -1,5 +1,6 @@
 """TC-VAL-01 to TC-VAL-12 (LLD 17.2): checking one model output."""
 
+import dataclasses
 import json
 from decimal import Decimal
 from typing import Any
@@ -122,6 +123,30 @@ def test_tc_val_12_model_cannot_claim_another_provider(output: dict, package: Ev
 def test_result_from_the_wrong_adapter_is_refused(output: dict, package: EvaluationInputPackage) -> None:
     result = provider_result(output, AIProvider.ANTHROPIC)
     assert codes(validate(result, package, AIProvider.OPENAI)) == {"PROVIDER_MISMATCH"}
+
+
+@pytest.mark.parametrize(("configured", "answered_by", "same"), [
+    ("model-5", "model-5", True),
+    ("model-5", "model-5-2026-10-01", True),  # the exact version of the configured name
+    ("model-5", "model-5-20261001", True),
+    ("model-5-latest", "model-5-20261001", True),
+    ("model-5-20261001", "model-5-20261001", True),
+    ("model-5-20261001", "model-5-20260101", False),
+    ("model-5", "model-5-mini", False),
+    ("model-5", "model-5-mini-2026-10-01", False),
+    ("model-5", "model-4", False),
+])
+def test_the_answer_must_come_from_the_configured_model(
+    configured: str, answered_by: str, same: bool, output: dict, package: EvaluationInputPackage
+) -> None:
+    result = dataclasses.replace(provider_result(output), model_id=configured, answered_by=answered_by)
+    outcome = validate(result, package, AIProvider.OPENAI)
+    if same:
+        assert outcome.valid and outcome.calculated_total == 82
+        return
+    assert codes(outcome) == {"MODEL_MISMATCH"}
+    message = outcome.errors[0]["message"]  # judges read it, and it must not tell them who the evaluators are
+    assert configured not in message and answered_by not in message
 
 
 def test_changed_maximum_score(output: dict, package: EvaluationInputPackage) -> None:

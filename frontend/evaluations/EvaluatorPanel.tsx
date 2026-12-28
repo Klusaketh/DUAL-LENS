@@ -15,11 +15,9 @@ export function EvaluatorPanel({ slot, evaluation }: { slot: "A" | "B"; evaluati
         <div className="flex min-w-0 items-center gap-3">
           <SlotMark slot={slot} className="size-8 text-sm" />
           <div className="min-w-0">
-            <h3 className="text-[0.9375rem] font-semibold">
-              Evaluator {slot} <span className="font-normal text-muted">· {evaluation ? providerName(evaluation.provider) : COMPANIES[slot]}</span>
-            </h3>
-            <p className="truncate font-mono text-xs text-muted" title={evaluation?.model_id}>
-              {evaluation ? evaluation.model_id : "No evaluation"}
+            <h2 className="text-[0.9375rem] font-semibold">{evaluation ? providerName(evaluation.provider) : COMPANIES[slot]}</h2>
+            <p className="truncate font-mono text-xs text-muted" title={evaluation?.model_id.startsWith("mock-") ? "Demo model" : evaluation?.model_id}>
+              {evaluation ? (evaluation.model_id.startsWith("mock-") ? "Demo model" : evaluation.model_id) : "No evaluation"}
             </p>
           </div>
         </div>
@@ -29,17 +27,6 @@ export function EvaluatorPanel({ slot, evaluation }: { slot: "A" | "B"; evaluati
       {!evaluation && <p className="px-5 py-6 text-sm text-muted">This evaluator has no result for this submission.</p>}
       {evaluation && (
         <div className="space-y-5 p-5">
-          <div>
-            <p className="flex items-baseline gap-1">
-              <span className="text-[2rem] font-semibold leading-none tracking-tight tabular-nums">{score(evaluation.calculated_total)}</span>
-              <span className="text-sm text-muted">/ 100</span>
-            </p>
-            <p className="mt-1.5 text-xs text-muted">
-              Total added up by the server
-              {evaluation.latency_ms !== null && ` · answered in ${(evaluation.latency_ms / 1000).toFixed(1)} s`}
-            </p>
-          </div>
-
           {evaluation.error_message && (
             <Alert>{evaluation.error_message} ({evaluation.error_code}, {evaluation.retry_count} retries)</Alert>
           )}
@@ -57,12 +44,10 @@ export function EvaluatorPanel({ slot, evaluation }: { slot: "A" | "B"; evaluati
           {evaluation.criterion_scores.length > 0 && (
             <dl className="space-y-2.5">
               {evaluation.criterion_scores.map((item) => (
-                <div key={item.criterion_key} className="text-sm">
-                  <div className="flex justify-between gap-3">
-                    <dt className="truncate text-soft">{item.criterion_name}</dt>
-                    <dd className="shrink-0 font-medium tabular-nums">{score(item.score)} <span className="font-normal text-muted">/ {score(item.max_score)}</span></dd>
-                  </div>
-                  <dd aria-hidden className="mt-1 h-1 overflow-hidden rounded-full bg-subtle">
+                <div key={item.criterion_key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-sm">
+                  <dt className="truncate text-soft">{item.criterion_name}</dt>
+                  <dd className="font-medium tabular-nums">{score(item.score)} <span className="font-normal text-muted">of {score(item.max_score)}</span></dd>
+                  <dd aria-hidden className="col-span-2 mt-1 h-1.5 overflow-hidden rounded-full bg-subtle">
                     <span className={`block h-full rounded-full ${BARS[slot]}`}
                       style={{ width: `${Math.min(100, (Number(item.score) / Number(item.max_score)) * 100)}%` }} />
                   </dd>
@@ -92,7 +77,9 @@ export function EvaluatorPanel({ slot, evaluation }: { slot: "A" | "B"; evaluati
               </div>
             </details>
           )}
-          <p className="text-xs text-muted">Feedback texts are AI-generated.</p>
+          <p className="text-xs text-muted">
+            An AI wrote these texts{evaluation.latency_ms !== null && ` in ${(evaluation.latency_ms / 1000).toFixed(1)} seconds`}. The server added up the total itself.
+          </p>
         </div>
       )}
     </section>
@@ -103,7 +90,7 @@ function Remarks({ icon: Icon, title, items }: { icon: LucideIcon; title: string
   if (items.length === 0) return null;
   return (
     <div>
-      <h4 className="text-[0.8125rem] font-semibold">{title}</h4>
+      <h3 className="text-[0.8125rem] font-semibold">{title}</h3>
       <ul className="mt-1.5 space-y-1.5 text-sm text-soft">
         {items.map((text, index) => (
           <li key={index} className="flex gap-2">

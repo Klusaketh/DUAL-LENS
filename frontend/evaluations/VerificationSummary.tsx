@@ -1,12 +1,14 @@
 "use client";
 
 import { CircleDashed, LoaderCircle, ShieldCheck, TriangleAlert, UserCheck, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
+import { Lenses, type LensPair } from "@/components/Lenses";
 import { Alert, Skeleton, SlotMark } from "@/components/ui";
+import { tooFarApart } from "@/dashboard/ScoreCells";
 import { deriveProgress, type Progress, type Side } from "@/evaluations/progress";
-import { COMPANIES, dateTime, policyText, providerName, reasonText, score } from "@/lib/format";
+import { COMPANIES, providerName, reasonText, score, secretsText } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
-import type { EvaluationJob, Verification } from "@/types/api";
+import type { EvaluationJob, RedactionSummary, Verification } from "@/types/api";
 
 const isActive = (job: EvaluationJob | undefined) => job?.status === "queued" || job?.status === "running";
 
@@ -42,66 +44,80 @@ export function VerificationSummary({ submissionId, waitForStart = false, onSett
   return (
     <>
       <Alert>{runs.error ?? error}</Alert>
+      <RemovedSecrets summary={job?.redaction_summary} />
       <SummaryCard progress={deriveProgress(job, verification)} />
     </>
   );
 }
 
-function SummaryCard({ progress }: { progress: Progress }) {
-  const { a, b, difference, threshold, reasons } = progress;
-  // The sign only repeats what the engine stored: ">" when it flagged the difference, "≤" otherwise.
-  const sign = difference === null ? null : reasons.includes("SCORE_DIFFERENCE_EXCEEDS_THRESHOLD") ? ">" : "≤";
+/** The team has to change such a password or key, because it stands in a document that people can open. */
+function RemovedSecrets({ summary }: { summary: RedactionSummary | undefined }) {
+  const found = secretsText(summary?.secrets);
+  if (!found) return null;
+  const one = Object.values(summary?.secrets ?? {}).reduce((sum, count) => sum + count, 0) === 1;
   return (
-    <section aria-label="Automatic verification" className="rounded-xl border border-line bg-surface shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
-        <h2 className="font-mono text-[0.6875rem] font-medium uppercase tracking-[0.12em] text-ink">Automatic verification</h2>
-        <p className="font-mono text-[0.6875rem] text-muted">deterministic rule engine · no AI decides the result</p>
-      </div>
-      <div className="flex flex-wrap items-start gap-x-5 gap-y-6 px-5 py-6 sm:gap-x-7">
+    <Alert look="warning">
+      <p className="font-medium">The project contains {found}. The evaluators did not receive {one ? "it" : "them"}.</p>
+      <p className="mt-1">
+        Tell the team to replace {one ? "it, because it is" : "them, because they are"} still in the original files
+        {summary?.sources?.length ? `: ${summary.sources.join(", ")}` : ""}.
+      </p>
+    </Alert>
+  );
+}
+
+function SummaryCard({ progress }: { progress: Progress }) {
+  const { a, b, difference, threshold, reasons, phase, final } = progress;
+  const apart = tooFarApart({ reasons });
+  const running = phase === "processing" || phase === "comparing";
+  const pair: LensPair = {
+    difference,
+    within: difference !== null && !apart,
+    missing: [...(a.total ? [] : ["A" as const]), ...(b.total ? [] : ["B" as const])],
+    person: final?.source === "manual" ? "decided" : phase === "review" ? "waiting" : null,
+  };
+  return (
+    <section aria-label="Automatic verification" className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+      <div className="grid grid-cols-2 items-center gap-x-6 gap-y-6 px-5 py-7 sm:px-8 lg:grid-cols-[1fr_auto_1fr]">
         <Total slot="A" side={a} />
-        <Operator symbol="−" />
+        <div className="order-last col-span-2 flex flex-col items-center gap-4 lg:order-none lg:col-span-1">
+          <Lenses pair={pair} radius={54} className={`h-auto w-[min(100%,15rem)] ${running ? "animate-pulse" : ""}`} />
+          <p className="text-center text-sm text-soft">
+            {difference ? (
+              <>
+                <span className={`text-lg font-semibold tabular-nums ${apart ? "text-warning-ink" : "text-ink"}`}>{marks(difference)} apart</span>
+                <br />The limit is {score(threshold) === "–" ? "5" : score(threshold)} marks, and exactly {score(threshold) === "–" ? "5" : score(threshold)} still counts.
+              </>
+            ) : running ? "The lenses move to their distance when both totals are here." : "Two valid totals are needed for a comparison."}
+          </p>
+        </div>
         <Total slot="B" side={b} />
-        <Operator symbol="=" />
-        <Term name="Difference" note={difference ? "calculated by the server" : "after both results"}>
-          {difference ? <>|{score(difference)}|</> : "–"}
-        </Term>
-        <Operator symbol={sign ?? "?"} tone={sign === ">" ? "text-warning" : sign === "≤" ? "text-success" : undefined} />
-        <Term name="Allowed difference" note="inclusive">{threshold ? score(threshold) : "5"}</Term>
       </div>
       <Outcome progress={progress} />
     </section>
   );
 }
 
-function Operator({ symbol, tone = "text-line-strong" }: { symbol: string; tone?: string }) {
-  return <span aria-hidden className={`hidden pt-6 font-mono text-[1.75rem] leading-none sm:block ${tone}`}>{symbol}</span>;
-}
+const marks = (value: string) => `${score(value)} ${score(value) === "1" ? "mark" : "marks"}`;
 
 function Total({ slot, side }: { slot: "A" | "B"; side: Side }) {
-  const share = side.total ? Math.min(100, Number(side.total)) : 0;
   return (
-    <div className="w-[calc(50%-0.75rem)] min-w-0 sm:w-40">
-      <p className="flex items-center gap-2 text-[0.8125rem] font-medium text-muted">
-        <SlotMark slot={slot} className="size-5 text-[0.6875rem]" />
-        Evaluator {slot}
+    <div className={`min-w-0 ${slot === "B" ? "text-right" : ""}`}>
+      <p className={`flex items-center gap-2.5 text-sm font-medium text-soft ${slot === "B" ? "flex-row-reverse" : ""}`}>
+        <SlotMark slot={slot} /> Evaluator {slot}
       </p>
-      <div className="mt-2 flex h-9 items-baseline gap-1">
+      <p className={`mt-3 flex min-h-14 items-baseline gap-1.5 ${slot === "B" ? "justify-end" : ""}`}>
         {side.total ? (
           <>
-            <span className="text-[2.25rem] font-semibold leading-none tracking-tight tabular-nums">{score(side.total)}</span>
-            <span className="text-sm text-muted">/ 100</span>
+            <span className="text-[2.75rem] font-semibold leading-none tracking-[-0.045em] tabular-nums sm:text-[3.5rem]">{score(side.total)}</span>
+            <span className="whitespace-nowrap text-sm text-muted">of 100</span>
           </>
         ) : (
           <SideState side={side} />
         )}
-      </div>
-      <span aria-hidden className="mt-2.5 block h-1 overflow-hidden rounded-full bg-subtle">
-        <span className={`block h-full rounded-full transition-[width] duration-700 ease-out ${slot === "A" ? "bg-eval-a" : "bg-eval-b"}`}
-          style={{ width: `${share}%` }} />
-      </span>
-      <p className="mt-1.5 truncate font-mono text-[0.6875rem] text-muted" title={side.model ?? undefined}>
-        {side.provider ? providerName(side.provider) : COMPANIES[slot]}{side.model && ` · ${side.model}`}
       </p>
+      <p className="mt-2 text-[0.8125rem] text-muted">{side.provider ? providerName(side.provider) : COMPANIES[slot]}</p>
+      {side.model && <p className="truncate font-mono text-xs text-muted" title={side.model}>{side.model}</p>}
     </div>
   );
 }
@@ -123,43 +139,33 @@ function SideState({ side }: { side: Side }) {
   );
 }
 
-function Term({ name, note, children }: { name: string; note: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-[0.8125rem] font-medium text-muted">{name}</p>
-      <p className="mt-2 flex h-9 items-baseline text-[2.25rem] font-semibold leading-none tracking-tight tabular-nums">{children}</p>
-      <p className="mt-[1.125rem] font-mono text-[0.6875rem] text-muted">{note}</p>
-    </div>
-  );
-}
-
-/** One sentence with the decision of the engine, in the colour of its meaning. */
+/** The decision of the engine in one sentence, and the final score when there is one. */
 function Outcome({ progress }: { progress: Progress }) {
   const { phase, reasons, final } = progress;
-  const finalText = final && (
-    <> Final score <strong className="font-semibold tabular-nums">{final.display_score}</strong>
-      {" · "}{final.source === "manual" ? "decided by a human" : policyText(final.aggregation_method).replace("Final score: ", "")}
-      {" · "}{dateTime(final.finalized_at)}</>
-  );
-  const rows: Record<Progress["phase"], { icon: LucideIcon; tone: string; title: string; text?: ReactNode; spin?: boolean }> = {
-    idle: { icon: CircleDashed, tone: "bg-canvas text-soft", title: "Not evaluated yet", text: "The verification runs after both evaluators have answered." },
-    processing: { icon: LoaderCircle, spin: true, tone: "bg-accent text-brand-ink", title: "Evaluating", text: "Both evaluators work independently on the same frozen input." },
-    comparing: { icon: LoaderCircle, spin: true, tone: "bg-accent text-brand-ink", title: "Comparing both results", text: "The rule engine checks both answers." },
-    verified: { icon: ShieldCheck, tone: "bg-success-bg text-success-ink", title: "Eligible for automatic finalization", text: finalText },
-    review: {
-      icon: final?.source === "manual" ? UserCheck : TriangleAlert,
-      tone: final ? "bg-success-bg text-success-ink" : "bg-warning-bg text-warning-ink",
-      title: final ? "Finalized after human review" : "Human review required",
-      text: final ? finalText : `${reasons.map(reasonText).join(". ")}.`,
-    },
-    failed: { icon: TriangleAlert, tone: "bg-danger-bg text-danger-ink", title: "The evaluation run failed", text: "No usable result. A human evaluator must decide." },
+  const why = `${reasons.map(reasonText).join(". ")}.`;
+  const rows: Record<Progress["phase"], { icon: LucideIcon; tone: string; title: string; text: string; spin?: boolean }> = {
+    idle: { icon: CircleDashed, tone: "bg-canvas text-soft", title: "Not evaluated yet", text: "The comparison runs after both evaluators have answered." },
+    processing: { icon: LoaderCircle, spin: true, tone: "bg-accent text-brand-ink", title: "Evaluating", text: "Both evaluators read the same frozen input. Neither sees the other." },
+    comparing: { icon: LoaderCircle, spin: true, tone: "bg-accent text-brand-ink", title: "Comparing both results", text: "Fixed rules check both answers." },
+    verified: { icon: ShieldCheck, tone: "bg-success-bg text-success-ink", title: "Finalized by the 5-mark rule", text: "The final score is the mean of both totals. No AI took this decision." },
+    review: final
+      ? { icon: UserCheck, tone: "bg-human-bg text-human", title: "Decided by a judge", text: `Why a judge: ${why}` }
+      : { icon: UserCheck, tone: "bg-warning-bg text-warning-ink", title: "A judge decides", text: why },
+    failed: { icon: TriangleAlert, tone: "bg-danger-bg text-danger-ink", title: "The evaluation did not finish", text: "There is no usable result, so a judge has to decide." },
   };
   const { icon: Icon, tone, title, text, spin } = rows[phase];
   return (
-    <p role="status" className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-b-xl border-t border-line px-5 py-3.5 text-sm ${tone}`}>
-      <Icon aria-hidden className={`size-4 shrink-0 ${spin ? "animate-spin" : ""}`} />
-      <span className="font-semibold">{title}.</span>
-      {text && <span className="text-[0.8125rem] opacity-90">{text}</span>}
-    </p>
+    <div role="status" className={`flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-line px-5 py-4 sm:px-8 ${tone}`}>
+      <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
+        <Icon aria-hidden className={`mt-0.5 size-5 shrink-0 ${spin ? "animate-spin" : ""}`} />
+        <div><p className="font-semibold">{title}</p><p className="mt-0.5 text-sm">{text}</p></div>
+      </div>
+      {final && (
+        <p className="flex items-baseline gap-2.5">
+          <span className="text-sm">Final score</span>
+          <span className="text-[2rem] font-semibold leading-none tracking-[-0.03em] tabular-nums">{final.display_score}</span>
+        </p>
+      )}
+    </div>
   );
 }

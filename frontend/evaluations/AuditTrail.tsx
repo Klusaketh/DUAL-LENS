@@ -15,7 +15,7 @@ const WHO_STYLES = {
   Team: "bg-subtle text-soft",
   AI: "bg-accent text-brand-ink",
   Automatic: "bg-success-bg text-success-ink",
-  Human: "bg-eval-b-bg text-brand-2-ink",
+  Human: "bg-human-bg text-human",
 };
 
 function evaluatorEvent(slot: "A" | "B", evaluation: Evaluation | null): Event[] {
@@ -40,17 +40,17 @@ export function AuditTrail({ submission, evaluationA, evaluationB, verification,
     .sort((x, y) => (x.time ?? "").localeCompare(y.time ?? ""));
   const events: Event[] = [
     ...(submission.submitted_at
-      ? [{ icon: FileCheck2, who: "Team" as const, title: "Project submitted", text: submission.team_name, time: submission.submitted_at }]
+      ? [{ icon: FileCheck2, who: "Team" as const, title: "Project handed in", text: submission.team_name, time: submission.submitted_at }]
       : []),
     ...evaluations,
     ...(verification
       ? [{
           icon: ShieldCheck,
           who: "Automatic" as const,
-          title: "Verification engine decided",
+          title: "The 5-mark rule was applied",
           text: verification.decision === "auto_finalize_eligible"
             ? `Difference ${score(verification.difference)}: automatic result allowed`
-            : `Human review required: ${verification.reasons.map(reasonText).join(", ")}`,
+            : `A judge decides: ${verification.reasons.map(reasonText).join(", ")}`,
           time: null,
         }]
       : []),
@@ -58,7 +58,7 @@ export function AuditTrail({ submission, evaluationA, evaluationB, verification,
       ? [{
           icon: final.source === "manual" ? UserCheck : Lock,
           who: final.source === "manual" ? ("Human" as const) : ("Automatic" as const),
-          title: final.source === "manual" ? `${reviewer ?? "A human evaluator"} finalized the result` : "Result finalized automatically",
+          title: final.source === "manual" ? `${reviewer ?? "A judge"} decided the result` : "Finalized automatically",
           text: `Final score ${final.display_score}. The result is locked.`,
           time: final.finalized_at,
         }]

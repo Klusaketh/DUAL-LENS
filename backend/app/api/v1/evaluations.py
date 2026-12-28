@@ -24,7 +24,7 @@ from app.security.permissions import (
     get_owned_submission,
 )
 from app.security.rate_limit import evaluation_limiter
-from app.services import evaluation_service, evaluation_views
+from app.services import audit_service, evaluation_service, evaluation_views
 from app.services.evaluation_orchestrator import run_jobs
 from app.utils.errors import NotFoundError
 
@@ -82,6 +82,9 @@ def get_evaluation(
     evaluation_id: uuid.UUID, user: CurrentUser, db: Db, include_raw: bool = False
 ) -> EvaluationOut | None:
     evaluation = get_internal_evaluation(db, user, evaluation_id)
+    if include_raw:  # the complete answer of an evaluator, more than the normal pages show
+        audit_service.record_now("RAW_ANSWER_READ", "evaluation", evaluation.id, actor=user,
+                                 hackathon_id=evaluation.job.submission.hackathon_id)
     return evaluation_views.evaluation_out(evaluation, include_raw)
 
 

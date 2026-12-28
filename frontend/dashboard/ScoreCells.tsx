@@ -1,18 +1,41 @@
-import { TriangleAlert } from "lucide-react";
+import { Lenses, type LensPair } from "@/components/Lenses";
 import { score } from "@/lib/format";
-import type { ReportRow } from "@/types/api";
+
+/** The parts of a report row or of a stored verification that the lenses show. */
+interface Compared {
+  total_a: string | null;
+  total_b: string | null;
+  difference: string | null;
+  decision: string | null;
+  reasons: string[];
+}
 
 /** True when the engine reported that the two totals are too far apart. */
-export const tooFarApart = (row: ReportRow) => row.reasons.includes("SCORE_DIFFERENCE_EXCEEDS_THRESHOLD");
+export const tooFarApart = (row: { reasons: string[] }) => row.reasons.includes("SCORE_DIFFERENCE_EXCEEDS_THRESHOLD");
 
-/** The difference of a report row, marked when it is above the allowed limit. */
-export function DifferenceCell({ row }: { row: ReportRow }) {
-  if (row.difference === null) return <span className="text-muted">–</span>;
-  return tooFarApart(row) ? (
-    <span className="inline-flex items-center gap-1 font-medium tabular-nums text-warning-ink">
-      <TriangleAlert aria-hidden className="size-3.5 text-warning" /> {score(row.difference)}
+/** Repeats what the engine stored. The browser never decides whether two scores agree. */
+export function lensPair(row: Compared, decidedByPerson = false): LensPair {
+  return {
+    difference: row.difference,
+    within: row.difference !== null && !tooFarApart(row),
+    missing: (["A", "B"] as const).filter((slot) => (slot === "A" ? row.total_a : row.total_b) === null),
+    person: decidedByPerson ? "decided" : row.decision === "manual_review_required" ? "waiting" : null,
+  };
+}
+
+/** Both lenses at their distance, and the difference in marks. */
+export function DifferenceCell({ row, status }: { row: Compared; status?: string }) {
+  const apart = tooFarApart(row);
+  return (
+    <span className="flex items-center gap-2.5 whitespace-nowrap">
+      <Lenses pair={lensPair(row, status === "manually_finalized")} />
+      {row.difference === null ? (
+        <span className="text-muted">–</span>
+      ) : (
+        <span className={`tabular-nums ${apart ? "font-semibold text-warning-ink" : "text-soft"}`}>
+          {score(row.difference)}<span className="sr-only">{apart ? " marks, above the limit" : " marks, within the limit"}</span>
+        </span>
+      )}
     </span>
-  ) : (
-    <span className="tabular-nums text-soft">{score(row.difference)}</span>
   );
 }

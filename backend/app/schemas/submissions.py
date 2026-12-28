@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator
 
@@ -44,6 +44,15 @@ class FileOut(ResponseModel):
     extraction_error: str | None
     page_count: int | None
     category: FileCategory
+    malware_scan: str
+    purged_at: datetime | None
+
+
+class SubmitRequest(RequestModel):
+    """The team accepts the privacy notice every time it hands in."""
+
+    accept_privacy_notice: Literal[True]
+    notice_version: str
 
 
 class FileCategoryIn(RequestModel):
@@ -79,6 +88,17 @@ class SubmissionOut(ResponseModel):
     submitted_at: datetime | None
     results_released: bool
     files: list[FileOut]
+
+
+class EvidencePackageOut(ResponseModel):
+    """What both evaluators received, without the text itself. Only for the owner, assigned judges and admins."""
+
+    attempt_number: int
+    created_at: datetime
+    sha256: str  # of submission.md
+    purged: bool  # emptied after the retention time
+    summary: dict[str, Any]
+    files: list[dict[str, Any]]
 
 
 class AppealMessage(RequestModel):

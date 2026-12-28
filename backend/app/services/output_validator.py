@@ -19,6 +19,7 @@ from app.models.enums import AIProvider
 
 SCORE_STEP = Decimal("0.5")
 MIN_MATCH_RATIO = 90.0  # percent (OD-08)
+_SNAPSHOT_DATE = re.compile(r"-(\d{8}|\d{4}-\d{2}-\d{2})$")
 
 
 @dataclass(frozen=True)
@@ -137,6 +138,13 @@ def _percent(ratio: float) -> Decimal:
 # --- Validation ----------------------------------------------------------------
 
 
+def is_same_model(configured: str, answered_by: str) -> bool:
+    """For the name "model-5" a provider may answer with the exact version "model-5-2026-10-01"."""
+    if _SNAPSHOT_DATE.search(configured):
+        return configured == answered_by
+    return configured.removesuffix("-latest") == _SNAPSHOT_DATE.sub("", answered_by)
+
+
 def validate(
     result: ProviderResult, package: EvaluationInputPackage, expected_provider: AIProvider
 ) -> ValidationOutcome:
@@ -146,8 +154,16 @@ def validate(
         outcome.add_error(
             "PROVIDER_MISMATCH", "provider", f"Expected {expected_provider}, got {result.provider}."
         )
+    if result.answered_by is not None and not is_same_model(result.model_id, result.answered_by):
+        # Without the names, because judges read this message and must not know the evaluators.
+        outcome.add_error("MODEL_MISMATCH", "model", "The answer came from a different model than the configured one.")
+    return validate_text(result.output_text or "", package, outcome)
+
+
+def validate_text(text: str, package: EvaluationInputPackage, outcome: ValidationOutcome) -> ValidationOutcome:
+    """Check rubric, evidence, precision and sum independently of the provider transport."""
     try:
-        outcome.output = ModelEvaluationOutput.model_validate_json(result.output_text or "")
+        outcome.output = ModelEvaluationOutput.model_validate_json(text)
     except ValidationError as error:
         for item in error.errors(include_url=False, include_input=False):
             place = ".".join(str(part) for part in item["loc"]) or "output"

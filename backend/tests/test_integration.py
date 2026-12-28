@@ -1,13 +1,16 @@
 """Whole evaluations through the HTTP API with scripted AI answers (LLD section 17.3)."""
 
+import contextlib
 import json
+import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import pytest
 from httpx import Response
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
+from sqlalchemy.exc import IntegrityError
 
 from app.ai.mock_provider import register_scripts
 from app.ai.mock_scripts import MockScript
@@ -20,7 +23,8 @@ from app.models.enums import UserRole
 from app.services import audit_service, evaluation_orchestrator, manual_review_service
 from tests.fake_providers import claude_reply, install, openai_reply
 from tests.helpers import HUMAN_SCORES, REPORT_PAGES, World, error_code, good_output, idempotency, make_package, ok
-from tests.test_document_processor import locked_pdf
+from tests.postgres import owner_session
+from tests.test_document_reader import locked_pdf
 
 
 def count(model: type) -> int:
@@ -256,6 +260,20 @@ def test_tc_int_07_neither_request_contains_the_other_result(
     assert stored_a["input_package_hash"] == stored_b["input_package_hash"]
 
 
+def test_an_answer_of_another_model_goes_to_a_judge(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AI_MODE", "real")
+    get_settings.cache_clear()
+    server_a, server_b = install(monkeypatch)
+    answer = json.dumps(good_output(make_package()))
+    server_a.answers = [openai_reply(answer, model="test-openai-model-2026-10-01")]  # the exact version: fine
+    server_b.answers = [claude_reply(answer, model="another-model")]
+    submission_id = world.evaluated("Other model")
+    assert world.submission(submission_id)["status"] == "manual_review_required"
+    assert world.verification(submission_id)["reasons"] == ["EVALUATION_B_INVALID"]
+    assert [e["code"] for e in evaluations(world, submission_id)[1]["validation_errors"]] == ["MODEL_MISMATCH"]
+    assert count(FinalResult) == 0
+
+
 def test_one_crashing_evaluator_does_not_stop_the_other(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     async def crash(*_: Any) -> None:
         raise RuntimeError("unexpected bug in adapter A")
@@ -303,6 +321,55 @@ def test_database_error_while_a_human_finalizes_changes_nothing(
     assert ok(world.finalize(review_id))["final_score"] == "80.500"  # it can simply be tried again
 
 
+def test_a_job_that_is_delivered_twice_runs_once(
+    world: World, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """At the same moment, and once more after it ended. No evaluator is asked or paid a second time."""
+    monkeypatch.setenv("AI_MODE", "real")
+    get_settings.cache_clear()
+    server_a, server_b = install(monkeypatch)
+    answer = json.dumps(good_output(make_package()))
+    server_a.answers, server_b.answers = [openai_reply(answer)], [claude_reply(answer)]
+    hackathon_id = world.open_hackathon()
+    submission_id = world.submitted(hackathon_id, "Delivered twice")
+    ok(world.set_status(hackathon_id, "closed"))
+    waiting = keep_jobs_waiting(monkeypatch)
+    ok(world.evaluate(submission_id), 202)
+
+    assert evaluation_orchestrator.run_jobs([waiting[0], waiting[0]]) == []
+    first = world.verification(submission_id)
+    assert (first["decision"], first["reasons"]) == ("auto_finalize_eligible", [])
+    evaluation_orchestrator.run_jobs([waiting[0]])
+    assert world.verification(submission_id) == first and world.submission(submission_id)["status"] == "auto_finalized"
+    assert (len(server_a.requests), len(server_b.requests)) == (1, 1)
+    assert (count(Evaluation), count(FinalResult)) == (2, 1)
+    assert caplog.text.count("This second start is ignored") == 2
+
+
+def test_two_workers_cannot_run_the_same_job(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both look at the waiting job at the same moment, and only one of them gets it."""
+    hackathon_id = world.open_hackathon()
+    submission_id = world.submitted(hackathon_id, "Smart Campus Energy Monitor")
+    ok(world.set_status(hackathon_id, "closed"))
+    waiting = keep_jobs_waiting(monkeypatch)
+    ok(world.evaluate(submission_id), 202)
+    both, this_worker, transition = threading.Barrier(2), threading.local(), evaluation_orchestrator.transition
+
+    def meet_first(*args: Any) -> None:
+        if not hasattr(this_worker, "started"):
+            this_worker.started = True
+            with contextlib.suppress(threading.BrokenBarrierError):
+                both.wait(1)  # the second worker comes this far only when nothing keeps it away
+        transition(*args)
+
+    monkeypatch.setattr(evaluation_orchestrator, "transition", meet_first)
+    with ThreadPoolExecutor(2) as pool:
+        assert list(pool.map(evaluation_orchestrator.run_jobs, [[waiting[0]], [waiting[0]]])) == [[], []]
+    assert world.submission(submission_id)["status"] == "auto_finalized"
+    assert world.verification(submission_id)["reasons"] == []
+    assert (count(Evaluation), count(FinalResult)) == (2, 1)
+
+
 def test_server_restart_before_the_ai_calls(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     hackathon_id = world.open_hackathon()
     submission_id = world.submitted(hackathon_id, "Restart early")
@@ -341,9 +408,15 @@ def test_changed_input_is_never_evaluated(world: World, monkeypatch: pytest.Monk
     ok(world.set_status(hackathon_id, "closed"))
     waiting = keep_jobs_waiting(monkeypatch)
     ok(world.evaluate(submission_id), 202)
-    with write_session() as db:
-        change = update(Submission).where(Submission.id == uuid.UUID(submission_id))
-        db.execute(change.values(project_description="Something else"))
+    change = update(Submission).where(Submission.id == uuid.UUID(submission_id)).values(
+        project_description="Something else")
+    with write_session() as db, pytest.raises(IntegrityError, match="submitted projects cannot be changed"):
+        db.execute(change)  # already refused by the database
+    with owner_session() as db:  # and without that protection the hash finds it
+        postgresql = db.get_bind().dialect.name == "postgresql"
+        db.execute(text("DROP TRIGGER trg_submissions_protected ON submissions" if postgresql
+                        else "DROP TRIGGER trg_submissions_frozen"))
+        db.execute(change)
         db.commit()
 
     evaluation_orchestrator.run_jobs(waiting)

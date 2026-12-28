@@ -1,7 +1,10 @@
-"""Role checks (403) and ownership checks (404, so that existence is not revealed)."""
+"""Role checks (403) and ownership checks (404, so that existence is not revealed).
+
+docs/ACCESS_CONTROL_MATRIX.md lists every endpoint with the roles that may use it.
+"""
 
 import uuid
-from typing import Annotated, Callable
+from typing import Annotated, Any, Callable
 
 from fastapi import Depends
 from sqlalchemy import select
@@ -10,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.models import Evaluation, Hackathon, HackathonEvaluator, Submission, TeamMember, User
 from app.models.enums import HackathonStatus, UserRole
 from app.security.auth import get_current_user
+from app.security.rate_limit import RateLimiter
 from app.utils.errors import NotFoundError, PermissionDeniedError
 
 
@@ -18,10 +22,19 @@ def require_role(*roles: UserRole) -> Callable[..., User]:
 
     def check(user: Annotated[User, Depends(get_current_user)]) -> User:
         if user.role not in roles:
-            raise PermissionDeniedError("Your role is not allowed to do this.")
+            raise PermissionDeniedError("Your role is not allowed to do this.", reason="role")
         return user
 
     return check
+
+
+def limited_by(limiter: RateLimiter) -> Any:
+    """For the `dependencies` of an endpoint that costs more than a normal page, such as uploads and exports."""
+
+    def check(user: Annotated[User, Depends(get_current_user)]) -> None:
+        limiter.check(str(user.id))
+
+    return Depends(check)
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
@@ -65,6 +78,11 @@ def can_view_hackathon_internals(db: Session, user: User, hackathon: Hackathon) 
 # --- Load an object, or 404 --------------------------------------------------
 
 
+def hidden(message: str, found: object) -> NotFoundError:
+    """The answer is the same whether the object exists or not. Only the audit log knows the difference."""
+    return NotFoundError(message, reason=None if found is None else "not_own_object")
+
+
 def get_visible_hackathon(db: Session, user: User, hackathon_id: uuid.UUID) -> Hackathon:
     hackathon = db.get(Hackathon, hackathon_id)
     if hackathon is not None:
@@ -72,13 +90,13 @@ def get_visible_hackathon(db: Session, user: User, hackathon_id: uuid.UUID) -> H
             return hackathon
         if can_view_hackathon_internals(db, user, hackathon):
             return hackathon
-    raise NotFoundError("Hackathon not found.")
+    raise hidden("Hackathon not found.", hackathon)
 
 
 def get_owned_hackathon(db: Session, user: User, hackathon_id: uuid.UUID) -> Hackathon:
     hackathon = db.get(Hackathon, hackathon_id)
     if hackathon is None or hackathon.created_by != user.id or user.role != UserRole.ORGANIZER:
-        raise NotFoundError("Hackathon not found.")
+        raise hidden("Hackathon not found.", hackathon)
     return hackathon
 
 
@@ -90,14 +108,14 @@ def get_visible_submission(db: Session, user: User, submission_id: uuid.UUID) ->
         or can_view_hackathon_internals(db, user, submission.hackathon)
     ):
         return submission
-    raise NotFoundError("Submission not found.")
+    raise hidden("Submission not found.", submission)
 
 
 def get_internal_submission(db: Session, user: User, submission_id: uuid.UUID) -> Submission:
     """For evaluation data: owner, assigned evaluator or admin. Students get 404."""
     submission = db.get(Submission, submission_id)
     if submission is None or not can_view_hackathon_internals(db, user, submission.hackathon):
-        raise NotFoundError("Submission not found.")
+        raise hidden("Submission not found.", submission)
     return submission
 
 
@@ -105,20 +123,20 @@ def get_team_submission(db: Session, user: User, submission_id: uuid.UUID) -> Su
     """For changes by the team itself."""
     submission = db.get(Submission, submission_id)
     if submission is None or not is_team_member(db, user, submission.team_id):
-        raise NotFoundError("Submission not found.")
+        raise hidden("Submission not found.", submission)
     return submission
 
 
 def get_owned_submission(db: Session, user: User, submission_id: uuid.UUID) -> Submission:
     submission = db.get(Submission, submission_id)
-    if submission is None or submission.hackathon.created_by != user.id:
-        raise NotFoundError("Submission not found.")
+    if submission is None or submission.hackathon.created_by != user.id or user.role != UserRole.ORGANIZER:
+        raise hidden("Submission not found.", submission)
     return submission
 
 
 def get_internal_evaluation(db: Session, user: User, evaluation_id: uuid.UUID) -> Evaluation:
     evaluation = db.get(Evaluation, evaluation_id)
-    if evaluation is None:
-        raise NotFoundError("Evaluation not found.")
-    get_internal_submission(db, user, evaluation.submission_id)
+    submission = db.get(Submission, evaluation.submission_id) if evaluation else None
+    if evaluation is None or submission is None or not can_view_hackathon_internals(db, user, submission.hackathon):
+        raise hidden("Evaluation not found.", evaluation)
     return evaluation

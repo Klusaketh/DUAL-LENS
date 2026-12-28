@@ -3,13 +3,15 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Hackathon, HackathonEvaluator, Submission, Team, TeamMember, User
 from app.models.enums import HackathonStatus, SubmissionStatus, UserRole
+from app.models.workspace import Invitation
 from app.schemas.hackathons import HackathonCreate, HackathonUpdate
-from app.security.permissions import has_conflict_of_interest
+from app.security.permissions import has_conflict_of_interest, hidden
+from app.security.rate_limit import member_limiter
 from app.services import audit_service
 from app.utils.errors import (
     ConflictError,
@@ -104,6 +106,18 @@ def update_hackathon(db: Session, organizer: User, hackathon: Hackathon, data: H
     return hackathon
 
 
+def known_judges(db: Session, organizer: User) -> list[User]:
+    """Judges who already work with this organizer. Everybody else on the platform stays unknown;
+    a new judge joins by invitation."""
+    own_events = select(Hackathon.id).where(Hackathon.created_by == organizer.id)
+    assigned = select(HackathonEvaluator.user_id).where(HackathonEvaluator.hackathon_id.in_(own_events))
+    invited = select(Invitation.accepted_by).where(
+        Invitation.hackathon_id.in_(own_events), Invitation.accepted_by.is_not(None))
+    return list(db.scalars(
+        select(User).where(User.role == UserRole.EVALUATOR, User.is_active,
+                           or_(User.id.in_(assigned), User.id.in_(invited))).order_by(User.full_name)))
+
+
 def assign_evaluator(db: Session, organizer: User, hackathon: Hackathon, user_id: uuid.UUID) -> User:
     evaluator = db.get(User, user_id)
     if evaluator is None or not evaluator.is_active:
@@ -179,14 +193,18 @@ def add_member(db: Session, leader: User, team_id: uuid.UUID, email: str) -> Tea
     team = db.get(Team, team_id)
     membership = db.get(TeamMember, (team_id, leader.id))
     if team is None or membership is None:
-        raise NotFoundError("Team not found.")
+        raise hidden("Team not found.", team)
     if membership.member_role != "leader":
         raise InvalidStateError("Only the team leader can add members.")
     ensure_registration_open(db.get_one(Hackathon, team.hackathon_id))
+    member_limiter.check(str(leader.id))
     student = db.scalar(select(User).where(User.email == email.lower()))
-    if student is None or student.role != UserRole.STUDENT or not student.is_active:
-        raise NotFoundError("No registered student has this email.")
-    _ensure_has_no_team(db, team.hackathon_id, student.id, "This student is already in a team.")
+    taken = student is not None and db.scalar(
+        select(TeamMember.team_id).where(TeamMember.hackathon_id == team.hackathon_id, TeamMember.user_id == student.id))
+    if student is None or student.role != UserRole.STUDENT or not student.is_active or taken:
+        # One answer for every reason: otherwise a leader could find out who has an account here.
+        raise ConflictError("This person cannot be added. They need a student account with this email address "
+                            "and must not be in a team of this hackathon yet.", code="CANNOT_ADD_MEMBER")
     db.add(TeamMember(team_id=team.id, user_id=student.id, hackathon_id=team.hackathon_id))
     db.flush()
     audit_service.record(

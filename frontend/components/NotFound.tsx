@@ -21,11 +21,12 @@ function ApartLenses() {
 export function NotFoundView() {
   const { user, ready } = useAuth();
   const mod = useModLabel();
+  const Frame = user ? "section" : "main"; // signed in, the page frame already has a <main>
   return (
-    <section aria-labelledby="not-found-title" className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-4 py-16 text-center">
+    <Frame aria-labelledby="not-found-title" className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-4 py-16 text-center">
       {ready && !user && <Link href="/" className="mb-14"><Logo /></Link>}
       <ApartLenses />
-      <p className="mt-8 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-muted">Error 404</p>
+      <p className="mt-8 text-sm text-muted">Error 404</p>
       <h1 id="not-found-title" className="mt-3 text-balance text-[2rem] font-semibold leading-tight tracking-tight">
         This page does not exist
       </h1>
@@ -45,6 +46,6 @@ export function NotFoundView() {
           Looking for a project or a hackathon? Press <Kbd>{mod}</Kbd><Kbd>K</Kbd> to search.
         </p>
       )}
-    </section>
+    </Frame>
   );
 }

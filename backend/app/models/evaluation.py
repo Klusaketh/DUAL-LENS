@@ -39,6 +39,8 @@ class EvaluationJob(CreatedAt, Base):
     input_package_hash: Mapped[str] = mapped_column(String(64))
     input_truncated: Mapped[bool] = mapped_column(default=False)
     injection_findings: Mapped[list[dict[str, Any]]] = mapped_column(JsonType, default=list)
+    # What was removed before the package was frozen: numbers by kind, never a removed value.
+    redaction_summary: Mapped[dict[str, Any]] = mapped_column(JsonType, default=dict, server_default="{}")
     status: Mapped[JobStatus] = mapped_column(enum_type(JobStatus, "job_status"), default=JobStatus.QUEUED)
     idempotency_key: Mapped[str] = mapped_column(String(100), unique=True)
     triggered_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
@@ -47,6 +49,23 @@ class EvaluationJob(CreatedAt, Base):
 
     submission: Mapped[Submission] = relationship()
     evaluations: Mapped[list["Evaluation"]] = relationship(back_populates="job")
+
+
+class EvidencePackage(CreatedAt, Base):
+    """The text that both evaluators of one job received (submission.md), and what happened to every file.
+
+    Never changed. After the retention time only the hash and the numbers stay.
+    """
+
+    __tablename__ = "evidence_packages"
+
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("evaluation_jobs.id"), primary_key=True)
+    submission_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("submissions.id"), index=True)
+    markdown: Mapped[str] = mapped_column(Text)
+    markdown_sha256: Mapped[str] = mapped_column(String(64))
+    manifest: Mapped[list[dict[str, Any]]] = mapped_column(JsonType)
+    summary: Mapped[dict[str, Any]] = mapped_column(JsonType)
+    purged_at: Mapped[datetime | None] = mapped_column(UtcDateTime)  # emptied by the retention job
 
 
 class Evaluation(CreatedAt, Base):

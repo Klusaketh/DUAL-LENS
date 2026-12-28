@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Project | Dual Lens — Team Deep Spark |
-| Document version | 0.2 |
-| Date | 2026-12-04 |
+| Document version | 0.4 (version 2.0 of the program) |
+| Date | 2026-12-27 |
 | Database | Supabase PostgreSQL |
 | Status | **Used by the prototype on SQLite** (through SQLAlchemy). The PostgreSQL migrations exist since 2026-12-15 (Phase 2 slice 2.1, section 8) and are tested on a local PostgreSQL 17; they are not yet applied to a Supabase project. Section 9 lists the differences. |
 
@@ -387,13 +387,16 @@ One row per evaluation attempt of a submission.
 | attempt_number | int | NOT NULL, **UNIQUE (submission_id, attempt_number)** |
 | rubric_id | uuid | FK NOT NULL |
 | prompt_version | text | NOT NULL |
-| input_package_hash | text | NOT NULL — SHA-256 of the exact package both models received |
+| input_package_hash | text | NOT NULL — SHA-256 of the exact package both models received. 64 zeros when no package could be built |
+| redaction_summary | jsonb | NOT NULL DEFAULT `{}` (1.2) — what was removed before the package was frozen: numbers by kind and cleaned file names. `{"status":"failed"}` or `{"status":"held"}` (2.1): nothing was sent |
 | status | job_status | NOT NULL DEFAULT `queued` |
 | idempotency_key | text | NOT NULL, UNIQUE |
 | triggered_by | uuid | FK → users |
 | started_at / completed_at | timestamptz | |
 
 Partial unique index: only **one** job per submission may be `queued` or `running` at a time.
+
+Trigger (1.2): the input of a job never changes, a finished job stays finished, and no job is deleted.
 
 ### 5.11 `evaluations`
 One row per provider per job → exactly two per job.
@@ -457,13 +460,14 @@ Rows are written only for outputs that passed schema validation; the raw output 
 | evaluation_a_id / evaluation_b_id | uuid | FK → evaluations |
 | total_a / total_b | numeric(6,2) | NULL when that evaluation is not valid |
 | difference | numeric(6,2) | NULL when either total is NULL |
-| threshold | numeric(6,2) | NOT NULL — the threshold value used (5.00), stored for traceability |
+| threshold | numeric(6,2) | NOT NULL, CHECK `= 5` (1.2) — stored for traceability |
 | decision | verification_decision | NOT NULL |
 | reasons | jsonb | NOT NULL, list of reason codes (see LLD §8) |
 | criterion_differences | jsonb | `[{criterion_key, score_a, score_b, difference, flagged}]` |
 | engine_version | text | NOT NULL |
 
 CHECK: `decision = 'auto_finalize_eligible'` ⇒ `total_a IS NOT NULL AND total_b IS NOT NULL AND difference <= threshold`. *(The database itself refuses an impossible "eligible" row.)*
+CHECK (1.2): `difference = abs(total_a - total_b)`.
 
 ### 5.15 `manual_reviews` and `manual_review_scores`
 
@@ -485,7 +489,7 @@ CHECK: `decision = 'auto_finalize_eligible'` ⇒ `total_a IS NOT NULL AND total_
 | finalized_by | uuid | FK → users; NULL for automatic (actor recorded as `system` in the audit log) |
 | finalized_at | timestamptz | NOT NULL |
 
-Trigger: UPDATE and DELETE are rejected (OD-24).
+Trigger: UPDATE and DELETE are rejected (OD-24). Trigger (1.2): an automatic result must belong to an eligible verification of the same project and be the mean of both totals. A judge result must belong to a finalized review of the same person and be the sum of its scores.
 
 ### 5.17 `audit_logs`
 
@@ -499,10 +503,33 @@ Trigger: UPDATE and DELETE are rejected (OD-24).
 | entity_type / entity_id | text / uuid | NOT NULL |
 | hackathon_id | uuid | for filtering |
 | details | jsonb | non-secret context (never API keys or full documents) |
+| outcome | varchar(10) | CHECK in (`success`,`refused`,`failed`), empty before 1.2 |
+| request_id | varchar(36) | the ID of the error message, empty before 1.2 and for the worker |
 | prev_hash | text | `record_hash` of the previous row |
-| record_hash | text | SHA-256(prev_hash + canonical JSON of this row) |
+| record_hash | text | SHA-256(prev_hash + canonical JSON of this row). `outcome` and `request_id` are part of it when they exist, so older rows keep their hash |
 
-Trigger rejects UPDATE and DELETE. The application's database role has INSERT and SELECT only. Indexes: `(entity_type, entity_id)`, `(hackathon_id, created_at)`.
+Trigger rejects UPDATE and DELETE. The application's database roles have INSERT and SELECT only. Indexes: `(entity_type, entity_id)`, `(hackathon_id, created_at)`, `(request_id)`.
+
+### 5.18 `user_sessions` (1.2)
+
+One row per login: `id` (part of the signed token), `user_id`, `created_at`, `ended_at`. The token itself is never stored. A token is accepted only while its row is open, so logging out, blocking and deleting an account work immediately. For a hosted login the ID is the `session_id` of Supabase, which stays the same when the token is refreshed.
+
+### 5.19 Submitted projects and their evidence (1.2)
+
+Triggers on `submissions`, `submission_files`, `document_segments` and `repository_snapshots`: after a project is handed in, its texts, files and links cannot change, and the status only moves along the steps of `state_machine.py`. After the results are released, the retention job may empty the text of a document. `hackathons.results_released_at` is set once and never taken back.
+
+### 5.20 Evidence and similar projects (2.0)
+
+| Table | Content | Rules |
+|---|---|---|
+| `evidence_packages` | One row per job: `markdown` (submission.md), `markdown_sha256`, `manifest` (one entry per file), `summary` (numbers, limitations), `purged_at` | Written together with a queued job. Never changed. Emptied once after the release. No deletion |
+| `archive_contents` | One row per uploaded ZIP file (switched off): `sources` (path → text), `listing` (every file with status and reason) | Added only to a draft. Deleted with its file or after the release |
+| `repository_snapshots.listing` | New column: every file of the repository with status and reason | As the rest of the row |
+| `starter_projects` | One row per hackathon: `url`, `revision`, `sources`, `listing`, `added_by` | The owner can replace and remove it |
+| `similarity_reviews` | One row per pair: `first_id` < `second_id`, `status` (`open`, `no_concern`, `follow_up`), `note`, `reviewed_by`, `reviewed_at` | Deleted together with the documents |
+| `worker_status` | One row: last sign of life of the evaluation worker | Overwritten all the time, no decision in it |
+
+A removed file (`submission_files.is_active = false`) is emptied at once and can never come back.
 
 ## 6. Idempotency and double-finalization protection
 
@@ -516,7 +543,18 @@ Trigger rejects UPDATE and DELETE. The application's database role has INSERT an
 
 ## 7. Row Level Security (summary)
 
-RLS is **enabled on every table**. The FastAPI backend connects with a privileged role and enforces permissions in code (see `LLD.md` §12). RLS policies are a second safety layer in case anything ever queries Supabase directly with a user token:
+[DATABASE_SECURITY.md](DATABASE_SECURITY.md) explains the protection in simple words. RLS is **enabled on every table**. The programs enforce the permissions of people in code (see `LLD.md` §12). The database limits the programs themselves (1.2):
+
+| Role | Used by | Rights |
+|---|---|---|
+| owner | migrations, from the computer of the person who deploys | everything |
+| `dual_lens_app` | the API | reads everything except the demo passwords; adds rows; changes only named columns; deletes only drafts, invitations, memberships and own personal data. No evaluation, no verification, no automatic result |
+| `dual_lens_worker` | the evaluation worker | reads what one evaluation needs; adds evaluations, verifications, automatic results and open reviews; changes only the status of jobs and projects |
+| `anon`, `authenticated`, `service_role` | the public API of Supabase | nothing, also for later tables |
+
+`tests/test_database_roles.py` lists the rights for every table. A new table needs its own `GRANT` and policy in its migration. A hosted server refuses to start as the owner, with an old schema or without encryption.
+
+The following table is the earlier plan for reading Supabase directly with a user token. It is **not built**, because the website never does that:
 
 | Table group | Student | Organizer | Evaluator | Admin |
 |---|---|---|---|---|
@@ -545,13 +583,22 @@ Folder `supabase/migrations/`. Applied in name order by `python -m app.database.
 | `0007_audit.sql` | audit log, append-only triggers (the hash is calculated in Python, see section 9) |
 | `0008_rls_policies.sql` | RLS on every table, **no policies yet**; privileges of Supabase's `anon` and `authenticated` roles revoked |
 | `0009_registration_and_submission_fields.sql` | Slices 2.3 and 2.5: `hackathons.registration_deadline` (nullable, CHECK ≤ `submission_deadline`); `submissions.problem_statement`, `proposed_solution` (text), `tech_stack` (varchar 500), all nullable; `submission_files.category` (`presentation`, `documentation`, `supporting`; default `supporting`) |
+| `20261223175708_workspace_access.sql` | organizer requests, student profiles, workspaces, their hackathons, judge invitations |
+| `20261223180316_repository_snapshots.sql`, `20261223180722_result_appeals.sql`, `20261223182026_participation_certificates.sql` | code read from GitHub, one appeal per project, certificates |
+| `20261226153000_privacy_and_file_checks.sql` | `submission_consents` (who accepted which notice, once per hand-in); `submission_files.malware_scan` (`skipped` or `clean`) and `purged_at` (deleted after the retention time) |
+| `20261227090000_sessions_and_audit_context.sql` | `user_sessions`, `evaluation_jobs.redaction_summary`, `audit_logs.outcome` and `request_id` |
+| `20261227091000_integrity_rules.sql` | the fixed 5-mark limit, results that must match their decision, protected projects, evidence, jobs and releases |
+| `20261227092000_database_roles.sql` | the two limited roles with their rights and policies; no rights for Supabase's public roles, today and later |
+| `20261227200000_removed_files.sql` (2.0) | a file that a team removes from its draft is really deleted and cannot come back |
+| `20261227210000_worker_status.sql` (2.0) | sign of life of the worker |
+| `20261227220000_evidence_and_similarity.sql` (2.0) | the four tables and the column of section 5.20 |
 
 Differences from the earlier plan:
 - Numeric CHECK constraints compare `NUMERIC` directly (no casts); the SQLite models still cast because SQLite stores these numbers as text.
 - Append-only tables also refuse `TRUNCATE`, which skips row triggers.
 - `audit_logs.sequence_no` is `bigint` without identity: the backend assigns it under an advisory lock so the hash chain has no gaps.
 - No `seed.sql`: `python -m app.seed --demo` works on PostgreSQL too.
-- The read policies of section 7 need `users.id = auth.uid()` and come with Supabase Auth (slice 2.2). Until then RLS denies every direct access; the backend owns the tables and is not affected.
+- The read policies of section 7 need `users.id = auth.uid()` and come with Supabase Auth (slice 2.2). Until then RLS denies every direct access. Since 1.2 the backend no longer owns the tables: it uses the two roles of section 7.
 
 ---
 
@@ -565,4 +612,12 @@ Differences from the earlier plan:
 | New table `prototype_credentials` | Password hashes of the demo accounts (scrypt). Supabase Auth replaces this table. |
 | Triggers | SQLite triggers refuse changes to finished evaluations, scores, evidence, verification results, human reviews, final results, approved rubrics and the audit log. |
 | Row Level Security | Does not exist in SQLite. All checks of section 7 are done in the backend. |
-| Audit hash | Calculated in Python, not in a database trigger. The chain shows changed or missing rows, but not rows removed at the very end. Production should also store the latest hash outside the database. |
+| Audit hash | Calculated in Python, not in a database trigger. The chain shows changed or missing rows. Rows removed at the very end are found with a checkpoint that an admin keeps outside the database (1.2). |
+
+## Local Academy update
+
+The two new migrations add an optional `manual_reviews.student_feedback` field, `event_models` keyed by hackathon, append-only `model_rates` and separate `model_studies`. A stored trial number of zero denotes an advisory reading. Positive numbers one through five denote repeats. Both the request key and the submission/trial pair are unique. Each study references the original job and its requesting user.
+
+Price changes append a server timestamp and use NUMERIC(14,6). The first job locks model choices. RLS is enabled on all three tables. The application role reads and inserts these rows and may update selected model fields until the event locks. The worker reads event selections. Postgres and SQLite protect the selection after the first job. The earlier `evidence_packages.summary` JSON can also hold numeric claim locations, without duplicating document text.
+
+See [migration and rollback steps](DEPLOYMENT_GUIDE.md) before changing a database.

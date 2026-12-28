@@ -41,7 +41,7 @@ export function ShortcutsDialog({ open, palette, onClose }: { open: boolean; pal
       <div className="space-y-5">
         {sections.map((section) => (
           <section key={section.title}>
-            <h3 className="mb-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted">{section.title}</h3>
+            <h3 className="mb-1 text-sm font-semibold">{section.title}</h3>
             <dl className="divide-y divide-line text-sm">
               {section.rows.map(([keys, text]) => (
                 <div key={text} className="flex items-center justify-between gap-4 py-2">

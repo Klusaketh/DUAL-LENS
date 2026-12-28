@@ -1,9 +1,9 @@
 // Turns API codes into readable text.
 
-/** Evaluator A is always OpenAI, evaluator B is always Anthropic Claude. */
-export const COMPANIES = { A: "OpenAI", B: "Anthropic Claude" } as const;
+/** Evaluator A is always OpenAI, evaluator B is always Anthropic. */
+export const COMPANIES = { A: "OpenAI", B: "Anthropic" } as const;
 
-const PROVIDERS: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic Claude" };
+const PROVIDERS: Record<string, string> = { openai: "OpenAI", anthropic: "Anthropic" };
 
 /** The provider that the server stored for an evaluation. */
 export function providerName(provider: string): string {
@@ -11,11 +11,11 @@ export function providerName(provider: string): string {
 }
 
 const STATUSES: Record<string, string> = {
-  awaiting_evaluations: "Submitted",
+  awaiting_evaluations: "Handed in",
   awaiting_verification: "Verifying",
   auto_finalized: "Auto-finalized",
-  manual_review_required: "Human review required",
-  manually_finalized: "Finalized by human",
+  manual_review_required: "Waits for a judge",
+  manually_finalized: "Decided by a judge",
   validation_failed: "Invalid output",
   extracted: "Text extracted",
   needs_ocr: "Needs OCR",
@@ -33,7 +33,7 @@ const HISTORY: Record<string, string> = {
   TEAM_MEMBER_REMOVED: "Member removed by the organizer",
   SUBMISSION_CREATED: "Draft created",
   SUBMISSION_UPDATED: "Project details changed",
-  SUBMISSION_SUBMITTED: "Project submitted",
+  SUBMISSION_SUBMITTED: "Project handed in",
   SUBMISSION_REOPENED: "Reopened for changes",
   FILE_UPLOADED: "File uploaded",
   FILE_REMOVED: "File removed",
@@ -45,6 +45,14 @@ export function historyText(action: string): string {
   return HISTORY[action] ?? label(action);
 }
 
+/** "Mulla Javeed" -> "MJ", for the round mark beside a name. */
+export const initials = (name: string) => name.split(" ").filter(Boolean).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
+
+/** The database calls the role "evaluator". People call it "judge", which also separates it from the AI evaluators. */
+export function roleName(role: string): string {
+  return role === "evaluator" ? "Judge" : label(role);
+}
+
 /** Short names for status codes in badges. */
 export function statusText(code: string): string {
   return STATUSES[code] ?? label(code);
@@ -52,7 +60,7 @@ export function statusText(code: string): string {
 
 const POLICIES: Record<string, string> = {
   mean_of_two_v1: "Final score: mean of A and B",
-  human_review: "Final score: decided by a human",
+  human_review: "Final score: decided by a judge",
 };
 
 export function policyText(method: string): string {
@@ -60,11 +68,13 @@ export function policyText(method: string): string {
 }
 
 const REASONS: Record<string, string> = {
-  REPOSITORY_UNVERIFIED: "Repository evidence was unavailable or not captured",
-  INSUFFICIENT_EVIDENCE: "A criterion lacks evidence and needs human review",
+  REPOSITORY_UNVERIFIED: "The GitHub link was not read, so the code could not be checked",
+  INSUFFICIENT_EVIDENCE: "An evaluator found no evidence for a criterion",
   SCORE_DIFFERENCE_EXCEEDS_THRESHOLD: "The two totals differ by more than 5 marks",
   SUSPECTED_PROMPT_INJECTION: "The document may contain instructions for the AI",
   JOB_INTERRUPTED: "The evaluation was interrupted",
+  SANITIZATION_FAILED: "Passwords and keys could not be removed for sure, so nothing was sent to the evaluators",
+  FILE_HELD: "The virus check found a problem in a document, so nothing was sent to the evaluators and nobody can open it",
   NO_AI_EVALUATION: "No AI evaluation exists for this submission",
 };
 
@@ -80,6 +90,37 @@ export function reasonText(code: string): string {
   const match = code.match(/^EVALUATION_([AB])_(.+)$/);
   if (match) return `Evaluator ${match[1]} ${PROBLEMS[match[2]] ?? match[2]}`;
   return REASONS[code] ?? code;
+}
+
+const HIDDEN_ORDERS: Record<string, string> = {
+  ignore_instructions: "asks to ignore the rules",
+  demand_score: "asks for a score",
+  fake_role: "gives the AI a new role",
+  address_ai_judge: "speaks to an AI",
+  fake_marker: "copies an internal marker",
+};
+
+/** What the scan for hidden instructions found, for example "report.pdf, page 3: asks for a score". */
+export function findingText(item: { source: string; location: number | null; patterns: string[] }): string {
+  const match = item.source.match(/^(?:repo\/)?(.+) \(([a-z ]+)\)$/);
+  const place = !match ? label(item.source)
+    : item.location === null ? `${match[1]} (${match[2]})`
+    : match[2] === "start line" ? `${match[1]}, from line ${item.location}` : `${match[1]}, ${match[2]} ${item.location}`;
+  return `${place}: ${item.patterns.map((name) => HIDDEN_ORDERS[name] ?? label(name)).join(", ")}`;
+}
+
+const SECRETS: Record<string, [string, string]> = {
+  private_key: ["private key", "private keys"],
+  api_key: ["API key", "API keys"],
+  password: ["password", "passwords"],
+  login_token: ["login token", "login tokens"],
+};
+
+/** "1 private key and 2 passwords", or an empty text when nothing was found. */
+export function secretsText(secrets: Record<string, number> = {}): string {
+  const parts = Object.entries(secrets).filter(([, count]) => count > 0)
+    .map(([kind, count]) => `${count} ${(SECRETS[kind] ?? [label(kind), label(kind)])[count === 1 ? 0 : 1]}`);
+  return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 
 /** "manual_review_required" -> "Manual review required" */
@@ -121,6 +162,6 @@ export function sumScores(values: string[]): string {
 export function deadlines(hackathon: { submission_deadline: string; registration_deadline: string | null }): string {
   const submissions = `Submission deadline: ${dateTime(hackathon.submission_deadline)}`;
   return hackathon.registration_deadline
-    ? `Team registration until ${dateTime(hackathon.registration_deadline)} · ${submissions}`
+    ? `Team registration until ${dateTime(hackathon.registration_deadline)}. ${submissions}`
     : submissions;
 }

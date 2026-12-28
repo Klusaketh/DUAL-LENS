@@ -1,21 +1,21 @@
 "use client";
 
-import { DoorClosed, DoorOpen } from "lucide-react";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { ErrorState } from "@/components/ErrorState";
-import { Tabs } from "@/components/Tabs";
-import { Alert, Badge, Button, Card, Loading, PageHeader } from "@/components/ui";
+import { Tabs, type Tab } from "@/components/Tabs";
+import { Badge, Card, Loading, PageHeader } from "@/components/ui";
+import { AppealsSection } from "@/dashboard/Appeals";
 import { AuditTable } from "@/dashboard/AuditTable";
 import { EvaluationSection } from "@/dashboard/EvaluationSection";
-import { EvaluatorSection } from "@/dashboard/EvaluatorSection";
+import { InsightsSection } from "@/dashboard/InsightsSection";
+import { JudgesSection, type JudgeList } from "@/dashboard/JudgesSection";
 import { RubricSection } from "@/dashboard/RubricSection";
 import { TeamsSection } from "@/dashboard/TeamsSection";
-import { api } from "@/lib/api";
 import { RequireRole } from "@/lib/auth";
 import { deadlines } from "@/lib/format";
-import { useAction, useApi } from "@/lib/hooks";
-import type { Hackathon } from "@/types/api";
+import { useApi } from "@/lib/hooks";
+import type { EventMetrics, Hackathon, HackathonReport } from "@/types/api";
 
 export default function OrganizerHackathonPage() {
   return (
@@ -29,64 +29,52 @@ export default function OrganizerHackathonPage() {
 
 function ManageHackathon() {
   const { hackathonId } = useParams<{ hackathonId: string }>();
-  const tab = useSearchParams().get("tab");
-  const { data: hackathon, failure, reload } = useApi<Hackathon>(`/hackathons/${hackathonId}`);
-  const { busy, error: actionError, run } = useAction();
-  if (!hackathon) {
+  const tab = useSearchParams().get("tab") ?? "evaluation";
+  const event = useApi<Hackathon>(`/hackathons/${hackathonId}`);
+  // Always live until the release: a started project counts as waiting for a moment, before it is evaluated.
+  const report = useApi<HackathonReport>(`/reports/hackathons/${hackathonId}`, (data) =>
+    data.evaluating + data.awaiting_verification > 0 ? 1500 : event.data?.results_released_at ? false : 3000);
+  const judges = useApi<JudgeList>(`/hackathons/${hackathonId}/evaluators`);
+  const evaluated = report.data?.submissions.filter((row) => row.decision !== null || row.final_score !== null).length ?? 0;
+  // The number in the path loads the metrics again whenever another project is finished.
+  const metrics = useApi<EventMetrics>(evaluated > 0 ? `/reports/hackathons/${hackathonId}/metrics?evaluated=${evaluated}` : null);
+  const hackathon = event.data;
+  if (!hackathon || !report.data) {
+    const failure = event.failure ?? report.failure;
     return failure
-      ? <ErrorState failure={failure} onRetry={reload} back={{ href: "/organizer/hackathons", text: "All hackathons" }} />
+      ? <ErrorState failure={failure} onRetry={async () => { await Promise.all([event.reload(), report.reload()]); }} back={{ href: "/organizer/hackathons", text: "All hackathons" }} />
       : <Loading lines={6} />;
   }
 
-  const setStatus = (status: "open" | "closed") =>
-    run(async () => {
-      await api.patch(`/hackathons/${hackathonId}`, { status });
-      await reload();
-    });
+  const reload = async () => { await Promise.all([event.reload(), report.reload()]); };
+  const appeals = metrics.data?.appeals ?? [];
+  const tabs: Tab[] = [
+    {
+      key: "evaluation", text: "Evaluation",
+      content: <EvaluationSection hackathon={hackathon} report={report.data} judges={judges.data?.assigned.length ?? null} onChange={reload} />,
+    },
+    { key: "insights", text: "Insights", content: <InsightsSection report={report.data} metrics={metrics} /> },
+    { key: "rubric", text: "Rubric", content: <RubricSection hackathon={hackathon} onChange={reload} /> },
+    { key: "teams", text: "Teams", content: <TeamsSection hackathon={hackathon} /> },
+    { key: "judges", text: "Judges", count: judges.data?.assigned.length, content: <JudgesSection hackathon={hackathon} judges={judges} onChange={judges.reload} /> },
+    ...(hackathon.results_released_at ? [{ key: "appeals", text: "Appeals", count: appeals.length, content: <AppealsSection appeals={appeals} onAnswered={metrics.reload} /> }] : []),
+    {
+      key: "problem", text: "Problem",
+      content: (
+        <Card title="Problem statement" description="Teams, judges and both AI evaluators read this text.">
+          <p className="max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-soft">{hackathon.problem_statement}</p>
+        </Card>
+      ),
+    },
+    { key: "audit", text: "Audit log", content: <AuditTable hackathonId={hackathon.id} /> },
+  ];
 
   return (
     <>
-      <PageHeader
-        breadcrumbs={[{ href: "/organizer/hackathons", text: "Hackathons" }]}
-        title={hackathon.title}
-        description={deadlines(hackathon)}
-        actions={
-          <>
-            <Badge status={hackathon.status} />
-            {hackathon.status === "draft" && (
-              <Button busy={busy} onClick={() => setStatus("open")}><DoorOpen aria-hidden className="size-4" /> Open for submissions</Button>
-            )}
-            {hackathon.status === "open" && (
-              <Button look="secondary" busy={busy} onClick={() => setStatus("closed")}>
-                <DoorClosed aria-hidden className="size-4" /> Close submissions
-              </Button>
-            )}
-          </>
-        }
-      />
-      <Alert>{actionError}</Alert>
-      <Tabs
-        label="Sections of this hackathon"
-        start={tab ?? (hackathon.active_rubric ? "evaluation" : "rubric")}
-        tabs={[
-          { key: "evaluation", text: "Evaluation", content: <EvaluationSection hackathon={hackathon} onChange={reload} /> },
-          { key: "rubric", text: "Rubric", content: <RubricSection hackathon={hackathon} onChange={reload} /> },
-          { key: "teams", text: "Teams", content: <TeamsSection hackathon={hackathon} /> },
-          {
-            key: "setup",
-            text: "Problem and evaluators",
-            content: (
-              <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-                <Card title="Problem statement" description="Both AI evaluators read this text.">
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-soft">{hackathon.problem_statement}</p>
-                </Card>
-                <EvaluatorSection hackathonId={hackathon.id} />
-              </div>
-            ),
-          },
-          { key: "audit", text: "Audit log", content: <AuditTable hackathonId={hackathon.id} /> },
-        ]}
-      />
+      <PageHeader breadcrumbs={[{ href: "/organizer/hackathons", text: "Hackathons" }]} title={hackathon.title}
+        description={deadlines(hackathon)} actions={<Badge status={hackathon.status} />} />
+      {/* A link such as "?tab=judges" opens that tab, also from inside this page. */}
+      <Tabs key={tab} label="Sections of this hackathon" start={tab} tabs={tabs} />
     </>
   );
 }

@@ -7,6 +7,7 @@ fresh copy of the migrated database, so the rows below never leak between tests.
 import os
 import re
 import uuid
+from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any
 
@@ -19,7 +20,7 @@ from sqlalchemy.schema import CreateIndex, CreateTable
 import app.models  # noqa: F401  (registers every table)
 from app.database.base import Base
 from app.database.migrate import Migration, MigrationError, apply_migrations, load_migrations
-from app.database.session import get_database
+from tests.postgres import owner_engine
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("TEST_DATABASE_URL"), reason="PostgreSQL tests need TEST_DATABASE_URL"
@@ -32,8 +33,11 @@ POSTGRES = postgresql.dialect()
 # ---------------------------------------------------------------- helpers
 
 @pytest.fixture
-def engine() -> Engine:
-    return get_database().engine
+def engine() -> Iterator[Engine]:
+    """The owner: these rules must hold even for somebody with every right."""
+    owner = owner_engine()
+    yield owner
+    owner.dispose()
 
 
 def run(engine: Engine, sql: str, **params: Any) -> Any:
@@ -277,8 +281,10 @@ def test_final_result_is_exact_written_once_and_never_changed(engine: Engine, wo
     run(engine, insert, submission=world["submission"], score=Decimal("82.5"), verification=verification)
     stored = run(engine, "SELECT final_score FROM final_results").scalar()
     assert stored == Decimal("82.500") and isinstance(stored, Decimal)
-    refused(engine, insert, "uq_final_results_submission_id",
+    refused(engine, insert, "eligible verification with this score",
             submission=world["submission"], score=Decimal("90"), verification=verification)
+    refused(engine, insert, "uq_final_results_submission_id",
+            submission=world["submission"], score=Decimal("82.5"), verification=verification)
     refused(engine, "UPDATE final_results SET final_score = 90", "append-only")
     refused(engine, "DELETE FROM final_results", "append-only")
 

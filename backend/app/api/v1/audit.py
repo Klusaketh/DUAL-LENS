@@ -23,6 +23,7 @@ def list_audit_logs(
     entity_type: str | None = None,
     entity_id: uuid.UUID | None = None,
     action: str | None = None,
+    request_id: Annotated[str | None, Query(max_length=36)] = None,
     from_time: Annotated[UtcInput | None, Query(alias="from")] = None,
     to_time: Annotated[UtcInput | None, Query(alias="to")] = None,
 ) -> Page[AuditOut]:
@@ -32,7 +33,7 @@ def list_audit_logs(
             raise RequestValidationFailed("hackathon_id is required.")
         get_owned_hackathon(db, user, hackathon_id)
     elif user.role != UserRole.ADMIN:
-        raise PermissionDeniedError("Your role is not allowed to do this.")
+        raise PermissionDeniedError("Your role is not allowed to do this.", reason="role")
 
     query = select(AuditLog).order_by(AuditLog.sequence_no.desc())
     equal_filters = {
@@ -40,6 +41,7 @@ def list_audit_logs(
         AuditLog.entity_type: entity_type,
         AuditLog.entity_id: entity_id,
         AuditLog.action: action,
+        AuditLog.request_id: request_id,
     }
     for column, value in equal_filters.items():
         if value is not None:
@@ -53,7 +55,7 @@ def list_audit_logs(
     actor_ids = {row.actor_id for row in rows if row.actor_id}
     names = {person.id: person.full_name for person in db.scalars(select(User).where(User.id.in_(actor_ids)))}
     copied = ("sequence_no", "actor_id", "actor_type", "action", "entity_type", "entity_id", "hackathon_id",
-              "details", "prev_hash", "record_hash", "created_at")
+              "details", "outcome", "request_id", "prev_hash", "record_hash", "created_at")
     items = [
         AuditOut(actor_name=names.get(row.actor_id), **{name: getattr(row, name) for name in copied})
         for row in rows
@@ -62,5 +64,12 @@ def list_audit_logs(
 
 
 @router.get("/verify")
-def verify_audit_chain(_admin: AdminUser, db: Db) -> ChainReportOut:
-    return ChainReportOut.model_validate(audit_service.verify_chain(db))
+def verify_audit_chain(
+    _admin: AdminUser, db: Db,
+    checkpoint_no: Annotated[int | None, Query(ge=1)] = None,
+    checkpoint_hash: Annotated[str | None, Query(pattern="^[0-9a-f]{64}$")] = None,
+) -> ChainReportOut:
+    """Checks every entry. With an earlier checkpoint it also finds out whether the newest entries were removed."""
+    if (checkpoint_no is None) != (checkpoint_hash is None):
+        raise RequestValidationFailed("A checkpoint has two parts: the number and the hash.")
+    return ChainReportOut.model_validate(audit_service.verify_chain(db, checkpoint_no, checkpoint_hash))

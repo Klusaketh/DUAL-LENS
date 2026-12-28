@@ -25,3 +25,22 @@ backend/data/
 next-env.d.ts
 *.tsbuildinfo
 /supabase/.temp/
+
+# Copies with personal data (python -m app.backup)
+backend/backups/
+*-backup-*.zip
+
+# Browser tests
+frontend/e2e/.state/
+frontend/test-results/
+frontend/playwright-report/
+
+# Generated public demo and private review material
+frontend/dist-demo/
+.vercel/
+SECURITY_REVIEW.md
+SECURITY_REQUIREMENTS_MATRIX.md
+Dual_Lens_Presentation.html
+docs/LOCAL_REVIEW.md
+START_HERE.md
+docs/screenshots/academy/

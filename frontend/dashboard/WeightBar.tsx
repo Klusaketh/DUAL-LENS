@@ -5,9 +5,9 @@ export function WeightBar({ criteria }: { criteria: { id: string; name: string; 
   const missing = Math.max(0, 100 - criteria.reduce((sum, item) => sum + Number(item.max_score || 0), 0));
   return (
     <div aria-hidden className="flex h-2 gap-0.5 overflow-hidden rounded-full">
-      {criteria.filter((item) => Number(item.max_score) > 0).map((item, index) => (
+      {criteria.filter((item) => Number(item.max_score) > 0).map((item) => (
         <div key={item.id} title={`${item.name}: ${score(item.max_score)}`} style={{ flexGrow: Number(item.max_score) }}
-          className={`basis-0 transition-[flex-grow] duration-300 ${index % 2 ? "bg-brand-2" : "bg-brand"}`} />
+          className="basis-0 bg-ink/70 transition-[flex-grow] duration-300" />
       ))}
       {missing > 0 && <div style={{ flexGrow: missing }} className="basis-0 bg-subtle transition-[flex-grow] duration-300" />}
     </div>

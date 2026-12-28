@@ -1,7 +1,8 @@
 """The frozen package of data that both evaluators receive.
 
 "Frozen" means nobody can change it after it is built. Both adapters get the same
-object, and its hash proves later that both models saw the same input.
+object, and its hash proves later that both models saw the same input. Secrets and
+identities are removed before it is built (app/services/redaction.py).
 """
 
 from dataclasses import asdict, dataclass
@@ -42,14 +43,12 @@ class EvaluationInputPackage:
     rubric_hash: str
     problem_statement: str
     project_title: str
-    project_description: str
+    markdown: str  # submission.md: everything about the project that an evaluator reads (app/pipeline)
     criteria: tuple[CriterionSpec, ...]  # tuples, not lists: they cannot be changed
-    segments: tuple[SourceSegment, ...]
+    segments: tuple[SourceSegment, ...]  # the blocks inside the Markdown text, to check the quotes later
     truncated: bool
-    # Written by the team (Phase 2.5). Empty when the team left them out.
-    team_problem: str = ""
-    proposed_solution: str = ""
-    tech_stack: str = ""
+    redaction_version: str = ""  # the rules that removed secrets and identities before this package was built
+    pipeline_version: str = ""  # the rules that built the Markdown text
 
     def sha256(self) -> str:
         return sha256_text(canonical_json(asdict(self)))

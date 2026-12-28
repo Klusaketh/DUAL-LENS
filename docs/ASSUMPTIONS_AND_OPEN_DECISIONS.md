@@ -105,7 +105,7 @@ Status key: **Approved for prototype** = on 2026-12-05 the recommendation was ap
 | OD-17 | Resubmission | Allow until the deadline? | **Yes**, until the deadline and only while the submission has not started evaluation. | **Approved for prototype** |
 | OD-18 | Upload limits | Size and count | **15 MB per file, at most 5 files per submission**, PDF / DOCX / PPTX only. | **Approved for prototype** |
 | OD-19 | Malware scanning | Add ClamAV in the MVP? | **Not in the MVP.** Files are never executed and are stored privately; this is recorded as a known risk. | **Approved for prototype** |
-| OD-20 | GitHub / demo URLs | Fetch for AI or store only | **Store only** (see A-03). | **Approved for prototype** |
+| OD-20 | GitHub / demo URLs | Fetch for AI or store only | **Store only** (see A-03). | Approved for prototype, **replaced by OD-28** |
 | OD-21 | Personal data sent to AI providers | What leaves our system | Send only the problem statement, rubric, project title/description and extracted document text. **Do not send** member names, emails or student IDs from our database. Names written *inside* uploaded documents cannot be reliably removed; this is a documented limitation. | **Approved for prototype** |
 
 ### 4.6 Decisions raised by the master prompt (2026-12-05)
@@ -147,6 +147,70 @@ Raised by the team's request for a complete registration and login system (Phase
 - The first admin is created with a command run on the server (for example `python -m app.create_admin <email>`), never through the website. The command makes an existing, confirmed account an admin and writes an audit entry.
 - The 9 demo accounts are created again in Supabase Auth as confirmed accounts, **each with its own random password**, printed once by the seed command and never stored in code. The old shared demo password is not used in Supabase, because there is only one Supabase project and real students use it too. One command deletes all demo accounts before real use. All current data is seeded demo data, so it is seeded again into PostgreSQL instead of being copied.
 
+### 4.8 Choices of version 1.1: **please confirm** (2026-12-26)
+
+The program already works like the column "Built". OD-60 and the institution in OD-64 were decided by the team lead on 2026-12-26. Everything else is not final until the team agrees. The numbers OD-44 to OD-57 are used in a separate draft that is not in this repository.
+
+| ID | Question | Built | Other options |
+|---|---|---|---|
+| OD-58 | Colour of evaluator B | Orchid `#B03A9B`. Violet `#7765B8` was too close to the blue of evaluator A (12.3, needed 15) | Keep violet and always add a letter |
+| OD-59 | Who agrees to the privacy notice? | The person who hands in, for the whole team, every time | Every member in the own account |
+| OD-60 | How long are documents kept? | **Decided: 180 days** after the release. They are deleted when the retention command runs | – |
+| OD-61 | When can an account be deleted? | After the release of all own hackathons. The row stays without name and e-mail | At any time, with a team that then has a nameless member |
+| OD-62 | May an invited student account become a judge? | Yes, if it belongs to no team (follows OD-42) | Only new accounts |
+| OD-63 | Virus check | Optional, off by default | Required on a public server |
+| OD-64 | Text of the privacy notice | A draft. **Decided:** the institution is Calibo | **Needed before real students:** a contact address, and a check by somebody who knows the law |
+| OD-65 | Where is the Calibo logo shown? | Public website, presentation, login page and workspace. Certificates remain unbranded. | Website branding approved by the Academy, confirmed by the team lead on 2026-12-28. |
+
+### 4.9 Choices of version 1.2: **please confirm** (2026-12-27)
+
+| ID | Question | Built | Other options |
+|---|---|---|---|
+| OD-66 | What do the evaluators not see? (extends OD-30) | Secrets, every e-mail address and phone number, single name parts from 4 letters, and the GitHub account of the team | Only the names and addresses of the team, as before |
+| OD-67 | Which judges does an organizer see? | Only judges who were assigned or invited by this organizer before. Everybody else joins by invitation | All judges of the platform, as before |
+| OD-68 | When can an admin change a role? | Not while the person takes part in a hackathon whose results are not released | At any time, as before |
+| OD-69 | What does a team leader read when somebody cannot be added? | One answer for every reason, so nobody can find out who has an account | The exact reason, as before |
+| OD-70 | How long does a demo login last? | 8 hours, as before. Logging out now ends it on the server | **Recommended:** 60 minutes (`ACCESS_TOKEN_MINUTES=60`) |
+| OD-71 | Second login factor on a public server | **Built in version 2.0, switched off** (`SECOND_FACTOR_ROLES` is empty) | **Recommended:** required for admins and organizers, advised for judges, free for students |
+
+### 4.10 Choices of version 2.0: **please confirm** (2026-12-27)
+
+Everything here is built. "Switched off" means that nobody can use it before the team says yes.
+
+| ID | Question | Built | Other options |
+|---|---|---|---|
+| OD-72 | ZIP files with source code | **Switched off** (`ZIP_UPLOADS_ENABLED=false`). The rules are in `FILE_PROCESSING_SECURITY.md`, section 4 | Allow it with these rules, or never |
+| OD-73 | Documents with macros | Refused, with an explanation | Accept them and ignore the macros |
+| OD-74 | Very long documents | At most 1,000 pages or slides and 3,000,000 characters | Other numbers |
+| OD-75 | Limits of the reading process | 30 seconds and 512 MB for one document, two at the same time | Other numbers, for example on a larger server |
+| OD-76 | Limits for requests | JSON 1 MB, 300 requests per minute and person, 40 uploads per hour, 30 comparisons per minute | Other numbers |
+| OD-77 | A removed file | Really deleted at once. Only its name, size and fingerprint stay | Keep it until the retention time, as before |
+| OD-78 | A provider answers with another model than the configured one | Counts as an error, a judge decides (`MODEL_MISMATCH`) | Accept it and only write it down |
+| OD-79 | An evaluation that hangs | Stopped after about 11 minutes, a judge decides | A longer time |
+| OD-80 | Instructions for the evaluators | Version 2: one structured text, and three new rules (structure, placeholders, files that were not read). The scoring rules did not change | Keep version 1 |
+| OD-81 | Which 20 files of a repository are read? | README, main files, **one of every kind**, then the largest of each folder | Without "one of every kind", as before |
+| OD-82 | Size limit of the evidence | 200,000 characters for the whole text, at least 60 % for evidence | 200,000 only for the evidence, as before |
+| OD-83 | Who can download `submission.md`? | Owner, assigned judge, admin | Also the team, after the release |
+| OD-84 | An instruction hidden in the name of a file | A judge decides, like for an instruction in a document | Ignore names |
+| OD-85 | Similarity: levels | High from 80 % same words, 40 % word for word or 50 % code. Medium from 50 %, 10 % and 20 % | Other numbers after the first event |
+| OD-86 | Does a high similarity need a judge? | **No.** It is only shown to the organizer and admins | A judge must look at it. **This would change the approved rules** |
+| OD-87 | Compare with other hackathons, GitHub or the internet? | No, only inside one hackathon | Each one needs an own approval |
+| OD-88 | Notes about similar projects | Only the owner writes them. They are deleted together with the documents | Keep them longer |
+| OD-89 | Automatic pull requests for new package versions (Dependabot) | Once a week, small changes together in one pull request. A person decides about each one | Once a month, or switch it off |
+| OD-90 | Privacy notice | New sentences about the comparison and about notes. Teams accept the new version | Other words after the check by somebody who knows the law |
+
+### 4.11 Choices of version 2.1: **please confirm** (2026-12-28)
+
+OD-92 to OD-95 are proposals. Nothing of them runs or deletes anything before the team decides.
+
+| ID | Question | Built | Other options |
+|---|---|---|---|
+| OD-91 | A document that was never checked for viruses, while the check is switched on | It is checked before its evaluation and before somebody opens it. **Something found:** a judge decides, and nobody can open the document. **No answer:** the evaluation does not start | The project gets no marks, or the team may hand in again |
+| OD-92 | Who gets a message when something is broken? | Nobody. `python -m app.alerts` is ready for a scheduler, but no scheduler runs it | **Proposal:** every 10 minutes during an event, and a mail to two named people |
+| OD-93 | When does the security page warn? | 20 failed logins in a day, an evaluation that waits for 15 minutes, an evaluator with 3 failed and no valid answer in 7 days, a tested copy older than 7 days, a deletion run older than 2 days, less than 500 MB of free space | Other numbers after the first event |
+| OD-94 | How much storage may the platform use? | 5 files of 15 MB for each project, so at most 75 MB. Nobody counts a whole hackathon | **Proposal:** plan 75 MB for each team (60 teams: 4.5 GB), and look at the storage service once a week during an event |
+| OD-95 | How long do we keep the times of old logins? | Forever, without the address of the computer | **Proposal:** 180 days, like the documents. The audit log stays |
+
 ---
 ## 5. What happens next
 
@@ -157,11 +221,9 @@ Raised by the team's request for a complete registration and login system (Phase
 
 ## 6. Pending input from the team
 
-- Confirmed role allocation for each team member (not invented here).
-- Existing GitHub repository, if any. The project folder is not a Git repository yet.
+- Answers to sections 4.8, 4.9 and 4.10.
 - Exact OpenAI and Claude model IDs for real mode (OD-04: the IDs are settings, none is hard-coded).
 - For Phase 2 (OD-26, OD-27 and OD-41 to OD-43 are answered):
-  - A Git repository with a first commit of the current code (T-11).
   - A Supabase project. The team puts its URL, keys and database connection string into `backend/.env` and `frontend/.env.local` themselves; keys are never pasted into a chat or committed.
   - A custom SMTP e-mail provider set up in that Supabase project. Without it, Supabase sends e-mails only to members of the project's own team, at most 2 per hour, so a real new student would never receive the confirmation e-mail.
 

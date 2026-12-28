@@ -1,0 +1,150 @@
+[
+  {
+    "title": "Smart Campus Energy Monitor",
+    "team": "Watt Watchers",
+    "desc": "Low-cost sensors and a dashboard that show where a campus wastes electricity.",
+    "source": "PDF",
+    "excerpt": "Innovation: The system learns the timetable of each room and raises an alert only when power use does not fit the timetable. Existing meters report totals, but they do not connect usage with room bookings.",
+    "a": [
+      "16.5",
+      "20",
+      "17",
+      "12.5",
+      "8",
+      "8"
+    ],
+    "b": [
+      "17",
+      "21",
+      "17.5",
+      "13",
+      "8",
+      "8.5"
+    ],
+    "totalA": "82",
+    "totalB": "85",
+    "result": "83.5",
+    "reason": "Both results are valid and the gap is 3 marks. The average is 83.5."
+  },
+  {
+    "title": "Rural Telehealth Connect",
+    "team": "Village Vitals",
+    "desc": "Offline-first doctor consultations for villages with weak mobile networks.",
+    "source": "DOCX",
+    "excerpt": "Innovation: Consultations are recorded as small voice and photo packets that are sent whenever the network returns. Doctors answer in the same thread, so a live call is never required.",
+    "a": [
+      "16",
+      "20",
+      "16",
+      "12",
+      "8",
+      "8"
+    ],
+    "b": [
+      "17",
+      "21.5",
+      "17",
+      "13",
+      "8",
+      "8.5"
+    ],
+    "totalA": "80",
+    "totalB": "85",
+    "result": "82.5",
+    "reason": "The gap is exactly 5 marks, so the two valid scores qualify. Their average is 82.5."
+  },
+  {
+    "title": "Crop Disease Scanner",
+    "team": "Leaf Logic",
+    "desc": "A phone app that recognises common tomato and chilli leaf diseases without internet.",
+    "source": "PPTX",
+    "excerpt": "Innovation: The app explains its answer by marking the leaf area that influenced the result, so the farmer can compare it with the real leaf.",
+    "a": [
+      "16",
+      "15",
+      "18",
+      "13",
+      "8",
+      "8"
+    ],
+    "b": [
+      "17",
+      "22.5",
+      "17.5",
+      "12",
+      "8",
+      "8"
+    ],
+    "totalA": "78",
+    "totalB": "85",
+    "result": "",
+    "reason": "The scores differ by 7 marks. The biggest disagreement is in technical implementation."
+  },
+  {
+    "title": "Accessible Exam Reader",
+    "team": "Open Pages",
+    "desc": "A secure reader that lets visually impaired students take written exams independently.",
+    "source": "PDF",
+    "excerpt": "Innovation: The reader speaks mathematical formulas in a structured way and lets the student move inside a formula step by step. Common screen readers skip formulas or read them as images.",
+    "a": [
+      "18",
+      "23",
+      "18",
+      "13.5",
+      "9",
+      "8.5"
+    ],
+    "b": [
+      "18.5",
+      "22",
+      "18.5",
+      "13.5",
+      "8.5",
+      "9"
+    ],
+    "totalA": "90",
+    "totalB": "90",
+    "result": "90",
+    "reason": "Both evaluators awarded 90 marks. The average is 90."
+  },
+  {
+    "title": "Flood Alert Mesh Network",
+    "team": "River Radio",
+    "desc": "Solar-powered radio nodes that warn villages about rising water without mobile coverage.",
+    "source": "DOCX",
+    "excerpt": "Innovation: Each node passes warnings to its neighbours by LoRa radio, so a message still arrives when some nodes are damaged.",
+    "a": [
+      "17",
+      "21",
+      "17",
+      "12.5",
+      "8",
+      "8.5"
+    ],
+    "b": [],
+    "totalA": "84",
+    "totalB": "Timeout",
+    "result": "",
+    "reason": "Evaluator B timed out. A single score cannot determine the result."
+  },
+  {
+    "title": "Campus Lost and Found AI",
+    "team": "Finders",
+    "desc": "Matches photos of lost and found items on campus and helps owners to prove ownership.",
+    "source": "PDF",
+    "excerpt": "Innovation: The system compares photos and descriptions of lost and found items and suggests the five most similar ones. The owner must answer a question about a hidden detail.",
+    "a": [],
+    "b": [
+      "15",
+      "20",
+      "16.5",
+      "12",
+      "7.5",
+      "8"
+    ],
+    "totalA": "Invalid",
+    "totalB": "79",
+    "result": "",
+    "reason": "Evaluator A cited a passage missing from the submission. That score is invalid."
+  }
+]

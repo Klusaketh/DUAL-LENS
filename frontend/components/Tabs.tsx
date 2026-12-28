@@ -5,6 +5,8 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "rea
 export interface Tab {
   key: string;
   text: string;
+  /** A number beside the name, for example of open appeals. */
+  count?: number;
   content: ReactNode;
 }
 
@@ -30,9 +32,10 @@ export function Tabs({ label, tabs, start }: { label: string; tabs: Tab[]; start
           <button
             key={tab.key} type="button" role="tab" id={`${id}-tab-${tab.key}`} aria-controls={`${id}-panel`}
             aria-selected={tab.key === active} tabIndex={tab.key === active ? 0 : -1} onClick={() => setActive(tab.key)}
-            className={`-mb-px shrink-0 border-b-2 pb-2.5 pt-1 text-sm font-medium transition-colors focus-visible:-outline-offset-2 ${tab.key === active ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink"}`}
+            className={`-mb-px shrink-0 border-b-2 pb-2.5 pt-1 text-sm font-medium transition-colors focus-visible:-outline-offset-2 ${tab.key === active ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
             {tab.text}
+            {tab.count !== undefined && <span className="ml-1.5 rounded-full bg-subtle px-1.5 py-0.5 text-xs tabular-nums text-soft">{tab.count}</span>}
           </button>
         ))}
       </div>

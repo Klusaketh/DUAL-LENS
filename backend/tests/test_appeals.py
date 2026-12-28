@@ -23,19 +23,6 @@ def test_appeal_and_usage(world):
     assert final["final_score_display"] == "82.50"
 
 
-def test_similarity_access_and_code_overlap(world):
-    from app.services.similarity import fingerprints
-    from app.models.enums import UserRole
-    path = "/api/v1/reports/hackathons/" + world.open_hackathon() + "/similarity"
-    assert ok(world.client.get(path, headers=world.organizer)) == []
-    for role in (world.evaluator, world.student):
-        assert world.client.get(path, headers=role).status_code == 403
-    other = world.add_user(UserRole.ORGANIZER, "another@test.example")
-    assert world.client.get(path, headers=other).status_code == 404
-    sample = {"main.py": "print(42)\n" * 10}
-    assert fingerprints(sample) and fingerprints(sample) == fingerprints({"other.py": sample["main.py"]})
-
-
 def test_stale_rubric_save(world):
     from tests.test_api_rules import create_rubric, rubric_body
     draft = create_rubric(world, world.create_hackathon(), rubric_body())

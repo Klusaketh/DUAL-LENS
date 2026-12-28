@@ -12,6 +12,16 @@ export function HealthProvider({ children }: { children: ReactNode }) {
   return <HealthContext.Provider value={data}>{children}</HealthContext.Provider>;
 }
 
+/** False in the demo and as long as the team has not switched it on. */
+export function useSecondFactorOffered(): boolean {
+  return useContext(HealthContext)?.second_factor ?? false;
+}
+
+/** False until the team has approved project archives. */
+export function useZipUploads(): boolean {
+  return useContext(HealthContext)?.zip_uploads ?? false;
+}
+
 export function useMockMode(): boolean {
   return useContext(HealthContext)?.ai_mode === "mock";
 }

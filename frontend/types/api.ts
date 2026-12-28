@@ -27,6 +27,10 @@ export interface Health {
   database: string;
   ai_mode: "mock" | "real";
   providers_configured: { openai: boolean; anthropic: boolean };
+  /** True when accounts can have a second login step. */
+  second_factor: boolean;
+  /** True when teams may upload their source code as a ZIP file. */
+  zip_uploads: boolean;
 }
 
 export type HackathonStatus = "draft" | "open" | "closed" | "evaluating" | "completed";
@@ -98,6 +102,9 @@ export interface SubmissionFile {
   extraction_error: string | null;
   page_count: number | null;
   category: FileCategory;
+  malware_scan: "skipped" | "clean";
+  /** Set when the document was deleted after the retention time. */
+  purged_at: string | null;
 }
 
 export type FileCategory = "presentation" | "documentation" | "supporting";
@@ -172,6 +179,54 @@ export interface Evaluation {
   criterion_scores: CriterionScore[];
 }
 
+/** What was removed before the evaluation. Only numbers by kind, never a removed value. */
+export interface RedactionSummary {
+  status?: "done" | "failed" | "held";
+  secrets?: Record<string, number>;
+  identities?: Record<string, number>;
+  /** Cleaned names of the files in which a secret was found. */
+  sources?: string[];
+}
+
+export type FileStatus = "ACCEPTED" | "SKIPPED" | "REJECTED" | "UNSUPPORTED" | "QUARANTINED" | "FAILED";
+
+/** What happened to one file before the evaluation. A skipped folder is one line for all its files. */
+export interface EvidenceFile {
+  id: string;
+  path: string;
+  origin: "upload" | "archive" | "repository";
+  category: string;
+  language: string;
+  status: FileStatus;
+  reason: string;
+  files: number;
+  size_bytes: number;
+  fingerprint: string;
+  redactions: Record<string, number>;
+  characters_read: number;
+  characters_used: number;
+  /** For example "page 1-3, 7" or "line 1-120". */
+  evidence: string[];
+}
+
+/** The text that both evaluators received (submission.md), without the text itself. */
+export interface EvidencePackage {
+  attempt_number: number;
+  created_at: string;
+  sha256: string;
+  purged: boolean;
+  summary: {
+    files: number;
+    files_read: number;
+    files_used: number;
+    characters: number;
+    estimated_tokens: number;
+    truncated: boolean;
+    limitations: string[];
+  };
+  files: EvidenceFile[];
+}
+
 /** One evaluation run: both evaluators work on the same frozen input package. */
 export interface EvaluationJob {
   job_id: string;
@@ -180,6 +235,7 @@ export interface EvaluationJob {
   prompt_version: string;
   input_package_hash: string;
   input_truncated: boolean;
+  redaction_summary: RedactionSummary;
   started_at: string | null;
   completed_at: string | null;
   evaluations: Pick<Evaluation, "id" | "slot" | "provider" | "model_id" | "status" | "calculated_total">[];
@@ -227,7 +283,15 @@ export interface InjectionFinding {
   patterns: string[];
 }
 
+export interface StudyReading {
+  slot: "A" | "B" | "C";
+  total: string | null;
+  criteria: { criterion: string; score: string }[];
+}
+
 export interface Review {
+  advisory_available: boolean;
+  advisory: StudyReading[] | null;
   review_id: string;
   status: "pending" | "finalized";
   can_finalize: boolean;
@@ -258,6 +322,9 @@ export interface ReportRow {
   final_score: string | null;
   source: "auto" | "manual" | null;
   review_id: string | null;
+  /** The project has a GitHub or demo link, and the organizer has read it. */
+  has_links: boolean;
+  links_captured: boolean;
 }
 
 export interface HackathonReport {
@@ -296,6 +363,9 @@ export interface SubmissionReport {
 }
 
 export interface StudentReport {
+  weaknesses: string[];
+  missing_evidence: string[];
+  judge_feedback: string | null;
   project_title: string;
   final_score_display: string;
   criteria: FinalCriterion[];
@@ -312,6 +382,9 @@ export interface AuditEntry {
   entity_id: string;
   hackathon_id: string | null;
   details: Record<string, unknown>;
+  /** Empty in entries from before version 1.2. */
+  outcome: "success" | "refused" | "failed" | null;
+  request_id: string | null;
   prev_hash: string | null;
   record_hash: string;
   created_at: string;
@@ -321,4 +394,173 @@ export interface ChainReport {
   ok: boolean;
   records_checked: number;
   first_broken_sequence_no: number | null;
+  /** With records_checked: the checkpoint that an admin writes down. */
+  last_hash: string | null;
+  checkpoint_ok: boolean | null;
+}
+
+export interface EventMetrics {
+  by_criterion: {name:string; version:number; maximum:string; count:number; average:string; lowest:string; highest:string}[];
+  judge_comparisons: {name:string; version:number; provider:string; model:string; group:string; count:number; mean_difference:string; mean_absolute_difference:string}[];
+  comparable: number;
+  agreed: number;
+  agreement_percent: string | null;
+  models: {
+    provider: string;
+    model: string;
+    attempts: number;
+    input: number | null;
+    output: number | null;
+    estimated_usd: string | null;
+    average_ms: number | null;
+  }[];
+  flags: Record<string, number>;
+  appeals: { id: string; title: string; reason: string }[];
+}
+
+/** What the public privacy page shows. */
+export interface PrivacyNotice {
+  version: string;
+  institution: string | null;
+  contact: string | null;
+  retention_days: number | null;
+  ai_mode: "mock" | "real";
+}
+
+/** The security page of the admins: numbers and states, never names or content. */
+export interface EventCount {
+  kind: string;
+  last_day: number;
+  last_week: number;
+}
+
+export interface TestedBackup {
+  tested_at: string;
+  made_at: string | null;
+  documents: number | null;
+  missing_documents: number | null;
+  test_seconds: number | null;
+}
+
+export interface SecurityOverview {
+  generated_at: string;
+  findings: { level: "problem" | "warning"; code: string }[];
+  events: EventCount[];
+  passwords_checked_here: boolean;
+  refused_uploads: Record<string, number>;
+  stopped_as_dangerous: number;
+  evaluators: {
+    slot: "A" | "B";
+    provider: string;
+    valid: number;
+    invalid: number;
+    failed: number;
+    errors: Record<string, number>;
+    last_valid_at: string | null;
+  }[];
+  jobs: { waiting: number; running: number; waiting_since: string | null; running_since: string | null; interrupted: number };
+  reviews: { waiting: number; because_of_security: number };
+  worker: { needed: boolean; state: string; last_seen_at: string | null; busy_since: string | null; jobs_finished: number };
+  backup: TestedBackup | null;
+  admin_actions: { sequence_no: number; action: string; at: string }[];
+  system: {
+    checks: Record<string, string>;
+    hosted: boolean;
+    ai_mode: "mock" | "real";
+    virus_check: boolean;
+    second_factor_roles: Role[];
+    retention_days: number | null;
+    last_deletion_run_at: string | null;
+    your_address: string;
+    trusted_proxies: number;
+    running_since: string;
+    requests: number;
+    server_errors: number;
+    slowest_ms: number;
+    slowest_route: string;
+  };
+}
+
+// --- Similar projects ----------------------------------------------------------------------
+
+export type SimilarityLevel = "low" | "medium" | "high";
+export type SimilarityReviewStatus = "open" | "no_concern" | "follow_up";
+
+export interface SimilarProject {
+  id: string;
+  title: string;
+  team: string;
+}
+
+/** Percent. "same_words": the same uncommon words. "word_for_word": the same words in the same order. */
+export interface TextMeasure {
+  same_words: number;
+  word_for_word: number;
+  level: SimilarityLevel;
+}
+
+export interface CodeMeasure {
+  of_first: number;
+  of_second: number;
+  /** False: only the structure is equal, the names are different. */
+  same_names: boolean;
+  level: SimilarityLevel;
+}
+
+export interface SimilarPair {
+  first: SimilarProject;
+  second: SimilarProject;
+  level: SimilarityLevel;
+  documents: TextMeasure | null;
+  presentation: TextMeasure | null;
+  readme: TextMeasure | null;
+  code: CodeMeasure | null;
+  equal_documents: number;
+  equal_files: number;
+  review: { status: SimilarityReviewStatus; note: string; reviewer: string; reviewed_at: string } | null;
+}
+
+export interface SimilarityReport {
+  created_at: string;
+  coverage: {
+    projects: number;
+    pairs: number;
+    compared: number;
+    with_text: number;
+    with_code: number;
+    code_files: number;
+    code_files_read: number;
+    shortened: number;
+  };
+  not_counted: {
+    starter_project: string | null;
+    starter_code: number;
+    common_code: number;
+    common_passages: number;
+    common_files: number;
+  };
+  levels: Record<SimilarityLevel, number>;
+  pairs: SimilarPair[];
+  limitations: string[];
+}
+
+export interface TextPlace {
+  file: string;
+  place: string;
+  text: string;
+}
+
+export interface PairDetails {
+  pair: SimilarPair;
+  passages: { words: number; first: TextPlace; second: TextPlace }[];
+  code: { tokens: number; same_names: boolean; first: TextPlace; second: TextPlace }[];
+  equal_files: { first: string; second: string; size_bytes: number }[];
+  limitations: string[];
+}
+
+export interface StarterProject {
+  url: string;
+  revision: string;
+  files: number;
+  created_at: string;
 }

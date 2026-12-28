@@ -6,6 +6,7 @@ worker. Database sessions are short and never stay open during an AI call.
 
 import asyncio
 import logging
+import time
 import uuid
 from decimal import Decimal
 
@@ -17,40 +18,88 @@ from app.ai.factory import build_evaluators
 from app.ai.input_package import EvaluationInputPackage
 from app.config import get_settings
 from app.database.session import read_session, write_session
-from app.models import CriterionScore, Evaluation, EvaluationJob, EvidenceReference, Rubric
+from app.models import CriterionScore, Evaluation, EvaluationJob, EvidencePackage, EvidenceReference, Rubric
 from app.models.enums import AIProvider, EvaluationStatus, JobStatus, SubmissionStatus
 from app.services import audit_service, output_validator
 from app.services.output_validator import ValidationOutcome
 from app.services.package_builder import build_package
+from app.services.redaction import RedactionError
 from app.services.state_machine import transition
 from app.services.verification_service import verify_and_route
+from app.services.worker_status import longest_job_seconds
+from app.utils import context
 from app.utils.time import utc_now
 
 logger = logging.getLogger(__name__)
 
 UNFINISHED = (EvaluationStatus.PENDING, EvaluationStatus.RUNNING)
+
+
+class AlreadyStartedError(Exception):
+    """The same job was handed over a second time. The first run goes on, and nothing is asked or paid twice."""
+
+
+class FileHeldError(Exception):
+    """The virus check found something in a document when the job was created."""
+
+
 TRUNCATION_NOTE = "TRUNCATED_INPUT: the submission was too long, so both evaluators received a shortened text."
 
 
-def run_jobs(job_ids: list[uuid.UUID]) -> None:
-    """Background entry point. Runs in its own thread with its own event loop."""
-    asyncio.run(_run_all(job_ids))
+def run_jobs(job_ids: list[uuid.UUID]) -> list[uuid.UUID]:
+    """Background entry point. Runs in its own thread with its own event loop.
+
+    Returns the jobs that even the error handling could not close, normally none.
+    """
+    return asyncio.run(_run_all(job_ids))
 
 
-async def _run_all(job_ids: list[uuid.UUID]) -> None:
+async def _run_all(job_ids: list[uuid.UUID]) -> list[uuid.UUID]:
     limit = asyncio.Semaphore(get_settings().evaluation_concurrency)
+    stuck: list[uuid.UUID] = []
 
     async def run_limited(job_id: uuid.UUID) -> None:
+        if context.request_id.get() is None:
+            context.request_id.set(str(job_id))  # in the worker: all audit entries of this job have the same ID
         async with limit:
-            await run_job(job_id)
+            started = time.monotonic()
+            try:
+                await asyncio.wait_for(run_job(job_id), longest_job_seconds())
+                logger.info("Evaluation job %s ended after %.1f s", job_id, time.monotonic() - started)
+            except TimeoutError:
+                logger.error("Evaluation job %s took too long and was stopped", job_id)
+                _close_or_report(job_id, stuck)
+            except Exception:
+                logger.exception("Evaluation job %s could not be closed. An admin must look at it", job_id)
+                stuck.append(job_id)
 
     await asyncio.gather(*(run_limited(job_id) for job_id in job_ids))
+    return stuck
+
+
+def _close_or_report(job_id: uuid.UUID, stuck: list[uuid.UUID]) -> None:
+    try:
+        close_interrupted_job(job_id)
+    except Exception:
+        logger.exception("Evaluation job %s could not be closed. An admin must look at it", job_id)
+        stuck.append(job_id)
 
 
 async def run_job(job_id: uuid.UUID) -> None:
     try:
-        evaluator_a, evaluator_b = build_evaluators(get_settings())
-        package, id_a, id_b = _begin(job_id, evaluator_a, evaluator_b)
+        from app.services.model_options import for_job
+        from app.database.session import read_session
+        with read_session() as db:
+            settings = for_job(db, db.get_one(EvaluationJob, job_id))
+        evaluator_a, evaluator_b = build_evaluators(settings)
+        try:
+            package, id_a, id_b = _begin(job_id, evaluator_a, evaluator_b)
+        except AlreadyStartedError:
+            logger.warning("Evaluation job %s was started before. This second start is ignored", job_id)
+            return
+        except (RedactionError, FileHeldError) as error:  # nothing leaves the server
+            review_without_evaluation(job_id, file_held=isinstance(error, FileHeldError))
+            return
         # Two independent tasks. Neither receives the other's evaluation ID, result or score.
         await asyncio.gather(
             _run_one(evaluator_a, package, id_a, AIProvider.OPENAI),
@@ -71,16 +120,38 @@ def _begin(
     job_id: uuid.UUID, evaluator_a: BaseEvaluator, evaluator_b: BaseEvaluator
 ) -> tuple[EvaluationInputPackage, uuid.UUID, uuid.UUID]:
     with write_session() as db:
-        job = db.get_one(EvaluationJob, job_id)
+        job = db.get_one(EvaluationJob, job_id, with_for_update=True)
+        if job.status != JobStatus.QUEUED:
+            raise AlreadyStartedError
         transition(db, job.submission, SubmissionStatus.AWAITING_EVALUATIONS, SubmissionStatus.EVALUATING)
         job.status = JobStatus.RUNNING
         job.started_at = utc_now()
-        package = build_package(db, job.submission, db.get_one(Rubric, job.rubric_id), job.id)
-        if package.sha256() != job.input_package_hash:
+        if job.redaction_summary.get("status") == "failed":
+            raise RedactionError("This text could not be cleaned when the job was created.")
+        if job.redaction_summary.get("status") == "held":
+            raise FileHeldError
+        package = build_package(db, job.submission, db.get_one(Rubric, job.rubric_id), job.id).package
+        stored = db.get(EvidencePackage, job.id)  # what a person can read later must be what the evaluators get now
+        if package.sha256() != job.input_package_hash or (stored and stored.markdown != package.markdown):
             raise RuntimeError("The submission or rubric changed after the job was created")
         ids = [_create_evaluation(db, job, evaluator) for evaluator in (evaluator_a, evaluator_b)]
         db.commit()
         return package, ids[0], ids[1]
+
+
+def review_without_evaluation(job_id: uuid.UUID, file_held: bool = False) -> None:
+    """Secrets could not be removed for sure, or a document is held. No evaluator is called, and a judge decides."""
+    with write_session() as db:
+        job = db.get_one(EvaluationJob, job_id)
+        transition(db, job.submission, SubmissionStatus.AWAITING_EVALUATIONS, SubmissionStatus.EVALUATING)
+        transition(db, job.submission, SubmissionStatus.EVALUATING, SubmissionStatus.AWAITING_VERIFICATION)
+        job.started_at = utc_now()
+        audit_service.record(
+            db, "FILE_HELD" if file_held else "SANITIZATION_FAILED", "submission", job.submission_id, outcome="failed",
+            hackathon_id=job.submission.hackathon_id, details={"job_id": str(job.id)},
+        )
+        verify_and_route(db, job, sanitization_failed=not file_held, file_held=file_held)
+        db.commit()
 
 
 def _create_evaluation(db: Session, job: EvaluationJob, evaluator: BaseEvaluator) -> uuid.UUID:

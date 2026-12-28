@@ -12,14 +12,14 @@ from app.schemas.evaluations import PendingReviewOut, ReviewFinalizeRequest
 from app.security.permissions import (
     can_view_hackathon_internals,
     has_conflict_of_interest,
+    hidden,
     is_assigned_evaluator,
 )
 from app.services import audit_service, scoring_engine
 from app.services.state_machine import transition
-from app.services.retrieval import mask_for
+from app.services.redaction import redactor_for
 from app.utils.errors import (
     AlreadyFinalizedError,
-    NotFoundError,
     PermissionDeniedError,
     RequestValidationFailed,
 )
@@ -40,7 +40,7 @@ def list_pending(db: Session, evaluator: User) -> list[PendingReviewOut]:
         PendingReviewOut(
             review_id=review.id,
             submission_id=review.submission_id,
-            project_title=mask_for(review.submission)(review.submission.project_title),
+            project_title=redactor_for(review.submission).for_judge(review.submission.project_title),
             hackathon_title=review.submission.hackathon.title,
             reasons=review.verification_result.reasons if review.verification_result else [NO_AI_RESULT],
             created_at=review.created_at,
@@ -53,7 +53,7 @@ def get_review(db: Session, user: User, review_id: uuid.UUID) -> ManualReview:
     """Assigned evaluators, the hackathon's owner and admins. Others get 404."""
     review = db.get(ManualReview, review_id)
     if review is None or not can_view_hackathon_internals(db, user, review.submission.hackathon):
-        raise NotFoundError("Review not found.")
+        raise hidden("Review not found.", review)
     return review
 
 
@@ -73,7 +73,7 @@ def finalize(
     """Save the human decision. Two simultaneous calls can never both succeed."""
     review = get_review(db, evaluator, review_id)
     if has_conflict_of_interest(db, evaluator, review.submission.hackathon_id):
-        raise PermissionDeniedError("You are a member of a team in this hackathon.")
+        raise PermissionDeniedError("You are a member of a team in this hackathon.", reason="conflict_of_interest")
     if review.status == ReviewStatus.FINALIZED:
         if review.idempotency_key == str(key) and review.reviewer_id == evaluator.id:
             return review  # the same request again
@@ -82,7 +82,10 @@ def finalize(
     # PostgreSQL: lock the row. SQLite: the transaction already holds the write lock.
     submission = db.scalars(
         select(Submission).where(Submission.id == review.submission_id).with_for_update()
+        .execution_options(populate_existing=True)
     ).one()
+    if submission.status == SubmissionStatus.MANUALLY_FINALIZED:  # another judge was faster while we waited
+        raise AlreadyFinalizedError("This submission has already been finalized.")
     rubric = db.get_one(Rubric, submission.rubric_id)
     scores = _check_scores(rubric, data)
 
@@ -93,12 +96,15 @@ def finalize(
         ManualReviewScore(manual_review_id=review.id, criterion_id=criterion_id, score=score)
         for criterion_id, score in scores.items()
     )
+    if data.student_feedback:
+        review.student_feedback = redactor_for(submission).for_judge(data.student_feedback)
     review.status = ReviewStatus.FINALIZED
     review.reviewer_id = evaluator.id
     review.final_score = final_score
     review.justification = data.justification
     review.idempotency_key = str(key)
     review.finalized_at = now
+    db.flush()  # the database accepts a final result only for a finished review with the same score
     db.add(
         FinalResult(
             submission_id=submission.id,
