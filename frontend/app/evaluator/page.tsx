@@ -1,8 +1,10 @@
 "use client";
 
-import { ArrowRight, CircleCheckBig, ClipboardCheck, Hourglass } from "lucide-react";
+import { CircleCheckBig, ClipboardCheck, Hourglass } from "lucide-react";
 import Link from "next/link";
 import { Alert, Badge, ButtonLink, Card, Empty, linkStyle, Loading, PageHeader, Stat, Table } from "@/components/ui";
+import { DifferenceCell } from "@/dashboard/ScoreCells";
+import { InvitationNotice } from "@/dashboard/Workspaces";
 import { RequireRole, useAuth } from "@/lib/auth";
 import { dateTime, reasonText, score, timeAgo } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -27,27 +29,36 @@ function ReviewCenter() {
     <>
       <PageHeader
         title={`Welcome back, ${user?.full_name.split(" ")[0] ?? ""}`}
-        description="These projects could not be finalized automatically. Read both evaluations, then decide and justify the final score."
+        description="The 5-mark rule could not finalize these projects. Read both evaluations, then give your own scores and a reason."
       />
+      <InvitationNotice />
       <dl className="grid grid-cols-2 gap-x-8 gap-y-6 lg:grid-cols-3">
         <Stat label="Waiting for your decision" icon={ClipboardCheck} value={pending.data ? queue.length : "–"} />
-        <Stat label="Decided by humans" icon={CircleCheckBig} value={decided.data ? decided.data.items.length : "–"} note="In your hackathons" />
+        <Stat label="Decided by judges" icon={CircleCheckBig} value={decided.data ? decided.data.items.length : "–"} note="In your hackathons" />
         <Stat label="Oldest waiting" icon={Hourglass} value={oldest ? timeAgo(oldest) : "–"} />
       </dl>
-      <Card flush title="Review queue" description="Open a project to compare both evaluators side by side.">
+      {queue.length > 0 && <details className="rounded-xl border border-line bg-surface px-5 py-4 shadow-card">
+        <summary className="text-sm font-semibold">How to review a project</summary>
+        <ol className="mt-3 grid gap-3 text-sm text-soft md:grid-cols-3">
+          <li><strong className="block text-ink">1 · Check the evidence</strong>Read the referral reason and check the quoted material against the source.</li>
+          <li><strong className="block text-ink">2 · Score independently</strong>Use the approved rubric. You can try different scores before saving.</li>
+          <li><strong className="block text-ink">3 · Explain and confirm</strong>Keep the internal reason separate from team feedback. A saved result is locked.</li>
+        </ol>
+      </details>}
+      <Card flush title="Waiting for a decision" description="Team names are hidden while you judge.">
         <div className="px-5"><Alert>{pending.error}</Alert></div>
         {!pending.data && !pending.error && <div className="px-5 pb-5"><Loading /></div>}
         {pending.data && queue.length === 0 && (
-          <Empty icon={CircleCheckBig} title="Nothing is waiting for you">New cases appear here as soon as the verification engine sends them.</Empty>
+          <Empty icon={CircleCheckBig} title="Nothing is waiting for you">A project appears here as soon as it needs a person.</Empty>
         )}
         {queue.length > 0 && (
-          <Table head={["Project", "A", "B", "Difference", "Why a human decides", "Waiting", ""]}>
+          <Table head={["Project", "A", "B", "Difference", "Why a judge decides", "Waiting", ""]}>
             {queue.map((review) => <QueueRow key={review.review_id} review={review} />)}
           </Table>
         )}
       </Card>
       {decided.data && decided.data.items.length > 0 && (
-        <Card flush title="Decided by humans" description="These results are locked.">
+        <Card flush title="Decided by judges" description="These results are locked.">
           <Table head={["Project", "Hackathon", "Submitted", "Status"]}>
             {decided.data.items.map((submission) => (
               <tr key={submission.id}>
@@ -70,7 +81,6 @@ function QueueRow({ review }: { review: PendingReview }) {
   const { data: verification } = useApi<Verification>(
     review.reasons.length ? `/submissions/${review.submission_id}/verification` : null,
   );
-  const apart = review.reasons.includes("SCORE_DIFFERENCE_EXCEEDS_THRESHOLD");
   return (
     <tr>
       <td className="min-w-52">
@@ -79,11 +89,11 @@ function QueueRow({ review }: { review: PendingReview }) {
       </td>
       <td className="tabular-nums">{score(verification?.total_a)}</td>
       <td className="tabular-nums">{score(verification?.total_b)}</td>
-      <td className={`tabular-nums ${apart ? "font-medium text-warning-ink" : "text-soft"}`}>{score(verification?.difference)}</td>
+      <td>{verification ? <DifferenceCell row={verification} /> : <span className="text-muted">–</span>}</td>
       <td className="min-w-56 text-soft">{review.reasons.map(reasonText).join(". ") || "Sent by the organizer"}</td>
       <td className="whitespace-nowrap text-soft">{timeAgo(review.created_at)}</td>
       <td className="text-right">
-        <ButtonLink look="primary" size="sm" href={`/reviews/${review.review_id}`}>Review <ArrowRight aria-hidden className="size-3.5" /></ButtonLink>
+        <ButtonLink look="primary" size="sm" href={`/reviews/${review.review_id}`}>Decide</ButtonLink>
       </td>
     </tr>
   );

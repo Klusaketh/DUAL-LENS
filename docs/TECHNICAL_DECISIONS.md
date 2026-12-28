@@ -44,6 +44,13 @@
 | TD-23 | Required student profile fields | **Decided (OD-43, 2026-12-05)** |
 | TD-24 | Auth e-mails sent by Mailjet through Supabase custom SMTP | **Decided (2026-12-05)**; sender domain pending |
 | TD-25 | Small own migration runner; tests on a local PostgreSQL, one database copy per test | Built in slice 2.1 (2026-12-15) |
+| TD-26 | Secrets and identities are removed before the input package is frozen | Built in version 1.2 (2026-12-27); extent to confirm (OD-66) |
+| TD-27 | The server remembers every login and can end it | Built in version 1.2 (2026-12-27) |
+| TD-28 | Two limited database logins, and rules that hold without the program | Built in version 1.2 (2026-12-27) |
+| TD-29 | Documents are read in a separate process without keys | Built in version 2.0 (2026-12-27) |
+| TD-30 | One structured text (`submission.md`) and a list of all files for both evaluators | Built in version 2.0 (2026-12-27) |
+| TD-31 | Similarity check with fingerprints, on the own server | Built in version 2.0 (2026-12-27) |
+| TD-32 | An own backup tool that tests every copy by restoring it | Built in version 2.0 (2026-12-27) |
 
 ---
 
@@ -160,6 +167,45 @@
 - **Reason:** About 70 lines, no new tool to learn, works the same on a laptop and in CI. Copying a template is much faster than migrating for each of the ~300 tests, and every test starts empty, as on SQLite. A test (`test_postgres_schema.py`) compares the migrated schema with the SQLAlchemy models, so TD-12's "models mirror the SQL" is checked, not hoped for.
 - **Alternatives:** the Supabase CLI (`supabase db push`, `supabase test db`) needs Docker for a local stack, and Docker is not installed; Alembic (see TD-12). The files keep the Supabase CLI naming (`<number>_<name>.sql`), so the CLI can take over later.
 - **Not tested against Supabase itself yet**, only against PostgreSQL 17. Supabase's `anon` and `authenticated` roles are simulated in the RLS test by a role with full table privileges.
+
+## TD-26 — Clean the evidence before it is frozen — **Built in version 1.2 (2026-12-27)**
+- **Selected:** `services/redaction.py` is the only place that removes private keys, API keys, passwords, login tokens, names, e-mail addresses and phone numbers. It runs before the package is frozen and hashed, so both evaluators get the same cleaned text. A second, independent check of the finished package looks for known secret formats. If one of the two steps fails, nothing is sent and a judge decides.
+- **Reason (simple words):** a student may leave a password in a README. After it was sent to a provider nobody can take it back, so the program cleans first and sends later.
+- **Trade-offs:** Fixed rules do not find every secret, and harmless text can be removed by mistake. Only numbers by kind are stored, so nobody can look up what was removed.
+- **Alternative:** a scanning library or service. More rules, but a new dependency, and a service would receive the text we want to protect.
+
+## TD-27 — Logins that can be ended on the server — **Built in version 1.2 (2026-12-27)**
+- **Selected:** The table `user_sessions` holds the ID of each login (`sid` in the demo token, `session_id` in a Supabase token). Every request checks it. Logging out, "log out on all devices", blocking an account and a new password end logins immediately.
+- **Reason:** A signed token alone stays valid until it expires, even after logging out. With Supabase this is documented behaviour.
+- **Trade-off:** One more small query per request, and the rows are not deleted yet.
+
+## TD-28 — Limited database logins and rules in the database — **Built in version 1.2 (2026-12-27)**
+- **Selected:** The owner of the tables runs migrations only. The API uses `dual_lens_app`, the evaluation worker `dual_lens_worker`, each with grants per table and column, and Row Level Security applies to both. Triggers and checks protect submitted projects, evaluations, decisions, results and the audit log also from these two logins.
+- **Reason:** If one part of the program has a mistake, it cannot do more than its own work. A public server does not start with the login of the owner.
+- **Trade-off:** Two more settings, and the tests on PostgreSQL need the owner for a few direct changes.
+
+## TD-29 — Documents are read in a separate process — **Built in version 2.0 (2026-12-27)**
+- **Selected:** The API starts a small Python process for each document. It gets the file through a pipe, has no key and no address in its environment, and has limits for time and memory. The answer is JSON.
+- **Reason (simple words):** the libraries for PDF and Office files are large, and the files come from strangers. When one of them hangs or crashes, only this process ends.
+- **Trade-off:** About 0.2 seconds more for each upload. On Windows there is no limit for the memory.
+- **Alternative:** a container without network for each document. Safer, but it needs Docker on the server.
+
+## TD-30 — One structured text for both evaluators — **Built in version 2.0 (2026-12-27)**
+- **Selected:** `app/pipeline/` turns all files into `submission.md` with 23 fixed sections, and writes one line for every file (the manifest). Both are stored with the job and never change. Only fixed rules are used, no AI.
+- **Reason:** Both evaluators read the same well-ordered evidence, a judge can read exactly this text, and nobody has to guess which files were left out.
+- **Trade-offs:** The kind of a file comes from its path, so a file can land in another section. The text is about 10 % longer than before.
+- **Alternative:** let an AI write a summary first. Shorter, but the summary could be wrong, and nobody could check the evidence word for word.
+
+## TD-31 — Similarity with fingerprints instead of a service — **Built in version 2.0 (2026-12-27)**
+- **Selected:** Winnowing for code (once with names, once without), runs of 8 words and TF-IDF for documents, Git hashes for files. Plain Python, only on request, only inside one hackathon.
+- **Reason:** It finds the exact places, so a person can check every number. No student project leaves the server, and it costs nothing.
+- **Trade-offs:** Text in other words is not found. With 200 large projects it needs about 20 seconds.
+- **Alternative:** MOSS or a paid plagiarism service. Better known, but private projects would leave the server, which is not approved.
+
+## TD-32 — An own tool for backups — **Built in version 2.0 (2026-12-27)**
+- **Selected:** `python -m app.backup` copies the database and the documents into one file, restores it into an empty place and checks the audit chain. Only a restored copy counts.
+- **Reason:** `pg_dump` knows only the database, not the documents, and it is not installed on every laptop. The free plan of Supabase makes no copies.
+- **Trade-off:** Our own code has to follow every new table. It reads the list of tables from the database, and a test restores a whole demo.
 
 ## TD-14 — Authorization in two layers
 - **Selected:** FastAPI dependencies check role and ownership on every endpoint; RLS is enabled on all tables as defense in depth. Students get 404 for other teams' data.

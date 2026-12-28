@@ -81,8 +81,8 @@ export function useLoad<T>(load: (() => Promise<T>) | null, pollWhile?: (data: T
 }
 
 /** Loads one API path. A path of null means: not needed yet. */
-export function useApi<T>(path: string | null, pollWhile?: (data: T) => boolean | number) {
-  const load = useCallback(() => api.get<T>(path!), [path]);
+export function useApi<T>(path: string | null, pollWhile?: (data: T) => boolean | number, timeout?: number) {
+  const load = useCallback(() => api.get<T>(path!, timeout), [path, timeout]);
   return useLoad<T>(path ? load : null, pollWhile);
 }
 

@@ -22,11 +22,13 @@ from app.config import get_settings
 from app.database.session import create_tables, get_database, write_session
 from app.demo.documents import MAKERS
 from app.demo.projects import PROJECTS, DemoProject
-from app.models import Hackathon, PrototypeCredential, User
+from app.demo.sources import SOURCES, listing
+from app.models import Hackathon, PrototypeCredential, RepositorySnapshot, User
 from app.models.enums import HackathonStatus, UserRole
 from app.schemas.hackathons import HackathonCreate, HackathonUpdate, RubricIn
 from app.schemas.submissions import SubmissionCreate
 from app.security.passwords import hash_password
+from app.services.privacy_service import NOTICE_VERSION
 from app.services import audit_service, hackathon_service, rubric_service, submission_service
 from app.utils.time import utc_now
 
@@ -104,9 +106,12 @@ def submit_project(db: Session, student: User, hackathon: Hackathon, project: De
     )
     content = MAKERS[project.file_type](project.title, project.sections)
     submission_service.upload_file(
-        db, student, submission.id, f"project_report.{project.file_type}", io.BytesIO(content)
+        db, student, submission.id, f"project_report.{project.file_type}", None, io.BytesIO(content)
     )
-    submission_service.submit(db, student, submission)
+    submission_service.submit(db, student, submission, NOTICE_VERSION)
+    if project.title in SOURCES:  # as if the organizer had already read the repository of the team
+        db.add(RepositorySnapshot(submission_id=submission.id, sources=SOURCES[project.title], listing=listing(project.title)))
+        db.commit()
 
 
 def _exists(db: Session, title: str) -> bool:

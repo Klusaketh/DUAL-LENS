@@ -23,6 +23,7 @@ from app.seed import create_user
 from app.utils.time import utc_now
 from tests.fake_providers import http_error, install, openai_reply
 from tests.helpers import REPORT_PAGES, World, error_code, good_output, idempotency, make_package, ok
+from tests.postgres import owner_session
 
 API = "/api/v1"
 ANY_ID = str(uuid.uuid4())
@@ -36,8 +37,11 @@ def bearer(token: str) -> dict[str, str]:
 # --- Login ---------------------------------------------------------------------------
 
 
-def test_every_endpoint_except_health_and_login_needs_a_login(world: World) -> None:
-    open_endpoints = {f"{API}/health", f"{API}/auth/login"}
+def test_every_endpoint_except_the_public_ones_needs_a_login(world: World) -> None:
+    # A certificate is public on purpose: anyone who has its random link can verify it.
+    open_endpoints = {
+        f"{API}/health", f"{API}/ready", f"{API}/auth/login", f"{API}/privacy", f"{API}/reports/certificates/{{certificate_id}}",
+    }
     checked = 0
     for path, methods in app.openapi()["paths"].items():
         for method in methods:
@@ -52,6 +56,8 @@ def test_forged_and_expired_tokens_are_refused(world: World) -> None:
     secret = get_settings().jwt_secret.get_secret_value()
     claims: dict[str, Any] = {
         "sub": world.user_id(world.admin), "aud": AUDIENCE, "iss": ISSUER, "exp": utc_now() + timedelta(hours=1),
+        "sid": jwt.decode(world.admin["Authorization"].removeprefix("Bearer "),
+                          options={"verify_signature": False})["sid"],
     }
 
     def status(changes: dict[str, Any], key: str = secret, algorithm: str = ALGORITHM) -> int:
@@ -66,6 +72,9 @@ def test_forged_and_expired_tokens_are_refused(world: World) -> None:
     assert status({"exp": None}) == 401
     assert status({"aud": "another-service"}) == 401
     assert status({"sub": ANY_ID}) == 401  # no such user
+    assert status({"sid": None}) == 401
+    assert status({"sid": ANY_ID}) == 401  # a login that the server does not know
+    assert status({"sub": world.user_id(world.student)}) == 401  # the login of another person
 
 
 def test_role_and_active_flag_are_read_from_the_database_every_time(world: World) -> None:
@@ -125,7 +134,7 @@ def test_tc_sec_01_student_cannot_reach_another_teams_submission(world: World) -
         call("POST", f"{path}/files", files={"file": ("r.pdf", b"%PDF-")}, headers=other),
         call("GET", f"{path}/files/{file_id}/download", headers=other),
         call("DELETE", f"{path}/files/{file_id}", headers=other),
-        call("POST", f"{path}/submit", headers=other),
+        world.submit(path.rsplit("/", 1)[1], other),
         call("POST", f"{path}/reopen", headers=other),
         call("GET", f"{path}/evaluations", headers=other),
         call("GET", f"{path}/verification", headers=other),
@@ -200,7 +209,11 @@ def test_team_members_cannot_judge_their_own_hackathon(world: World) -> None:
     submission_id = world.evaluated("Crop Disease Scanner")
     hackathon_id = world.submission(submission_id)["hackathon_id"]
     path = f"{API}/users/{world.user_id(world.student)}/role"
-    ok(world.client.patch(path, json={"role": "evaluator"}, headers=world.admin))
+    change = world.client.patch(path, json={"role": "evaluator"}, headers=world.admin)
+    assert error_code(change, 409) == "INVALID_STATE"  # not while the own team is still in the race
+    with write_session() as db:
+        db.execute(update(User).where(User.id == uuid.UUID(world.user_id(world.student))).values(role=UserRole.EVALUATOR))
+        db.commit()
     assert error_code(world.assign(hackathon_id, world.student), 422) == "VALIDATION_ERROR"
 
     with write_session() as db:  # even if the assignment exists somehow
@@ -236,8 +249,10 @@ def test_team_members_cannot_judge_their_own_hackathon(world: World) -> None:
 def test_tc_sec_04_the_database_refuses_to_change_results(world: World, statement: str) -> None:
     world.evaluated("Crop Disease Scanner")
     ok(world.finalize(world.pending_review()["review_id"]))
-    with write_session() as db, pytest.raises(Exception, match="append-only|cannot be|immutable"):
+    with write_session() as db, pytest.raises(Exception, match="append-only|cannot be|immutable|permission denied"):
         db.execute(text(statement))
+    with owner_session() as db, pytest.raises(Exception, match="append-only|cannot be|immutable"):
+        db.execute(text(statement))  # not even the owner of the database, unless the protection is removed first
 
 
 def test_tc_sec_05_program_renamed_to_pdf_is_rejected(world: World) -> None:
@@ -338,6 +353,7 @@ def test_review_request_refuses_extra_fields(world: World) -> None:
     assert error_code(response, 422) == "VALIDATION_ERROR"
 
 
-def test_token_contains_only_the_user_id() -> None:
-    claims = jwt.decode(create_access_token(uuid.UUID(ANY_ID)), options={"verify_signature": False})
-    assert set(claims) == {"sub", "aud", "iss", "iat", "exp"}
+def test_token_contains_only_ids_and_times() -> None:
+    token = create_access_token(uuid.UUID(ANY_ID), uuid.uuid4())
+    claims = jwt.decode(token, options={"verify_signature": False})
+    assert set(claims) == {"sub", "sid", "aud", "iss", "iat", "exp"}

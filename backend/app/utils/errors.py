@@ -7,10 +7,14 @@ class AppError(Exception):
     status_code = 400
     code = "BAD_REQUEST"
 
-    def __init__(self, message: str, details: dict[str, Any] | None = None, code: str | None = None):
+    def __init__(
+        self, message: str, details: dict[str, Any] | None = None, code: str | None = None, reason: str | None = None
+    ):
         super().__init__(message)
         self.message = message
         self.details = details or {}
+        # Why access was refused. Only for the audit log, never part of the answer.
+        self.reason = reason
         if code:
             self.code = code
 
@@ -72,6 +76,11 @@ class RubricNotApprovedError(AppError):
 class RequestValidationFailed(AppError):
     status_code = 422
     code = "VALIDATION_ERROR"
+
+
+class ServiceUnavailableError(AppError):
+    status_code = 503
+    code = "SERVICE_UNAVAILABLE"
 
 
 class RateLimitedError(AppError):

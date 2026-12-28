@@ -1,0 +1,33 @@
+# The packages that we choose ourselves. requirements.txt is made from this file: it also has the exact version and
+# the fingerprint of everything that these packages need. To change something, edit this file and run (backend folder):
+#   uv pip compile --universal --python-version 3.11 --generate-hashes requirements.in -o requirements.txt
+# Then run all tests and commit both files. uv: https://docs.astral.sh/uv/
+
+# Runtime
+fastapi==0.165.1
+opentelemetry-api==1.45.2  # 1.46 changed an API that this FastAPI version still uses
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+SQLAlchemy==2.0.44
+PyJWT==2.15.1
+python-multipart==0.0.34
+
+# Document text extraction and evidence matching
+PyMuPDF==2.2
+python-docx==1.2.0
+lxml==6.1.0  # used by python-docx and python-pptx
+python-pptx==1.0.2
+RapidFuzz==3.14.7
+
+# PostgreSQL driver (Phase 2). Where the compiled part cannot load, psycopg falls back
+# to pure Python and needs libpq.dll from the PostgreSQL installation on PATH.
+psycopg[binary]==3.3.10
+
+# AI providers (only called when AI_MODE=real)
+openai==3.63.0
+anthropic==2.17.0
+
+# Tests
+pytest==9.2.0
+httpx==0.29.0

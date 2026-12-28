@@ -164,3 +164,17 @@ Details and what was not tested: `TEST_RESULTS.md`, section 4. Screenshots 11 to
 ## Product roadmap decision
 
 The owner accepted the recommended options for OD-28 through OD-40 and D-1 through D-5 for development. The newer account decisions OD-26 and OD-41 through OD-43 govern hosted registration. Keep demo login local. Student code is never executed. No paid runs or production rollout have been performed.
+
+## Design of version 1.1 (2026-12-26)
+
+**Idea.** Rangefinder cameras lay two pictures from two lenses on top of each other. When they meet, the distance is right. Dual Lens does the same with two totals, so the product now shows it everywhere.
+
+| Part | Rule |
+|---|---|
+| Two lenses (`components/Lenses.tsx`) | The distance is the difference in marks. At exactly 5 marks, the edge of each lens reaches the centre of the other one. Up to there the shared part is filled. An amber dot means a judge: hollow while waiting, filled after the decision. A dashed lens has no usable total. |
+| Colours | Evaluator A cobalt, evaluator B orchid, a person amber, the rule ink. These four are used for nothing else. Bars for weights and final scores are neutral. Tokens: `app/globals.css`, light and dark. |
+| Frame | Dark like a camera body, with the page as the bright picture inside. |
+| Rings (`components/Rings.tsx`) | The pattern of two lenses on top of each other. Only on the login page, the end of the website and certificates. |
+| Words | "Judge" for the human evaluator, "hand in" for students, full sentences instead of codes. |
+
+Screenshots: `docs/screenshots/v11-*.jpg`. Screenshots 01 to 19 show the earlier design.

@@ -12,7 +12,7 @@ const BUTTON_BASE =
 const BUTTON_SIZES = { sm: "h-8 px-3 text-[0.8125rem]", md: "h-9 px-3.5 text-sm" };
 
 const BUTTON_LOOKS = {
-  primary: "bg-brand text-white shadow-card hover:bg-brand-hover",
+  primary: "bg-action text-white shadow-card hover:bg-action-hover",
   secondary: "border border-line bg-surface text-ink shadow-card hover:border-line-strong hover:bg-subtle",
   ghost: "text-soft hover:bg-subtle hover:text-ink",
   danger: "text-danger-ink hover:bg-danger-bg",
@@ -107,7 +107,7 @@ export function Card({ title, description, actions, flush = false, className = "
   );
 }
 
-/** A key figure, set on a thin rule like a figure in a report. */
+/** A dashboard summary with a label, value and optional context. */
 export function Stat({ label: name, value, note, icon: Icon }: {
   label: string;
   value: ReactNode;
@@ -115,12 +115,12 @@ export function Stat({ label: name, value, note, icon: Icon }: {
   icon?: LucideIcon;
 }) {
   return (
-    <div className="border-t border-ink/80 pt-3">
-      <dt className="flex items-center justify-between gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-muted">
+    <div className="dl-stat rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-5">
+      <dt className="flex items-center justify-between gap-2 text-[0.8125rem] font-medium text-soft">
         {name}
-        {Icon && <Icon aria-hidden className="size-3.5 text-muted" />}
+        {Icon && <Icon aria-hidden className="size-7 shrink-0 rounded-lg bg-accent p-1.5 text-brand" />}
       </dt>
-      <dd className="mt-3 text-[2rem] font-semibold leading-none tracking-tight tabular-nums">{value}</dd>
+      <dd className="mt-2.5 text-[2.125rem] font-semibold leading-none tracking-[-0.03em] tabular-nums">{value}</dd>
       {note && <dd className="mt-2 text-xs text-muted">{note}</dd>}
     </div>
   );
@@ -180,7 +180,7 @@ export function Skeleton({ className = "" }: { className?: string }) {
   return (
     <div
       aria-hidden
-      className={`animate-shimmer rounded-lg bg-[linear-gradient(90deg,var(--color-subtle)_0%,#e9e9e4_40%,var(--color-subtle)_80%)] bg-[length:200%_100%] ${className}`}
+      className={`animate-shimmer rounded-lg bg-[linear-gradient(90deg,var(--color-subtle)_0%,var(--color-line)_40%,var(--color-subtle)_80%)] bg-[length:200%_100%] ${className}`}
     />
   );
 }
@@ -228,7 +228,7 @@ const DOTS = { good: "bg-success", busy: "bg-brand", wait: "bg-warning", bad: "b
 
 const BADGE_TONES: Record<string, keyof typeof TONES> = {
   open: "good", approved: "good", valid: "good", extracted: "good", auto_finalized: "good", manually_finalized: "good",
-  completed: "good", released: "good", evaluating: "busy", running: "busy", queued: "busy", awaiting_verification: "busy",
+  completed: "good", released: "good", accepted: "good", clean: "good", evaluating: "busy", running: "busy", queued: "busy", awaiting_verification: "busy",
   manual_review_required: "wait", needs_ocr: "wait", empty: "wait", pending: "wait",
   validation_failed: "bad", failed: "bad",
 };
@@ -243,7 +243,7 @@ export function Badge({ status, text }: { status: string; text?: string }) {
   );
 }
 
-const SLOT_LOOKS = { A: "bg-eval-a-bg text-eval-a", B: "bg-eval-b-bg text-eval-b" };
+const SLOT_LOOKS = { A: "bg-eval-a-bg text-eval-a-ink", B: "bg-eval-b-bg text-eval-b-ink" };
 
 /** The A or B mark, so an evaluator is never shown by colour alone. */
 export function SlotMark({ slot, className = "size-6 text-xs" }: { slot: "A" | "B"; className?: string }) {
@@ -259,7 +259,8 @@ export function SlotMark({ slot, className = "size-6 text-xs" }: { slot: "A" | "
 /** Wide tables scroll inside their own box on small screens, never the page. */
 export function Table({ head, children, className = "" }: { head: ReactNode[]; children: ReactNode; className?: string }) {
   return (
-    <div className={`relative overflow-x-auto ${className}`}>
+    // On a phone the table scrolls sideways. With a tab stop this also works with the keyboard.
+    <div role="group" aria-label="Table" tabIndex={0} className={`relative overflow-x-auto ${className}`}>
       <table className="w-full text-left text-sm">
         <thead className="border-y border-line bg-canvas text-xs text-muted">
           <tr>

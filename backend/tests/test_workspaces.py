@@ -2,13 +2,17 @@ import uuid
 from datetime import timedelta
 
 import httpx
+import pytest
+from pydantic import SecretStr
 
 from app.config import get_settings
-from app.database.session import write_session
 from app.models.enums import UserRole
 from app.models.workspace import Invitation
+from app.utils.errors import ServiceUnavailableError
+from app.utils.hashing import sha256_bytes
 from app.utils.time import utc_now
 from tests.helpers import ok
+from tests.postgres import owner_session
 
 BASE = "/api/v1/workspaces"
 
@@ -36,11 +40,11 @@ def test_invitations(world):
     accept = BASE + "/invitations/" + invite + "/accept"
     stranger = world.add_user(UserRole.EVALUATOR, "second@test.example")
     assert client.post(accept, headers=stranger).status_code == 404
-    assert client.post(accept, headers=world.student).status_code == 403
+    assert client.post(accept, headers=world.student).status_code == 404  # invited somebody else
     assert ok(client.post(accept, headers=world.evaluator))["hackathon_id"] == event
     assert client.post(accept, headers=world.evaluator).status_code == 404
     invite = ok(client.post(path, headers=world.organizer, json=data))["id"]
-    with write_session() as db:
+    with owner_session() as db:  # the limited role of a server cannot extend or shorten an invitation
         db.get_one(Invitation, uuid.UUID(invite)).expires = utc_now() - timedelta(days=1)
         db.commit()
     assert client.post(BASE + "/invitations/" + invite + "/accept", headers=world.evaluator).status_code == 404
@@ -66,7 +70,6 @@ def test_hosted_student(client, monkeypatch):
 
 
 def test_private_object_storage(monkeypatch):
-    from pydantic import SecretStr
     from app.services import file_storage
     settings = get_settings()
     settings.auth_mode = "supabase"
@@ -82,6 +85,31 @@ def test_private_object_storage(monkeypatch):
         return httpx.Response(200, content=b"test", request=httpx.Request(method,url))
     monkeypatch.setattr(httpx, "request", request)
     file_storage.save("example", b"test")
-    assert file_storage.download("example") == b"test"
+    assert file_storage.read("example", sha256_bytes(b"test")) == b"test"
     file_storage.delete("example")
     assert calls == ["POST","GET","DELETE"]
+
+@pytest.mark.parametrize(("status", "body", "stops"), [
+    (404, "", False),
+    (400, '{"statusCode":"404","error":"not_found","message":"Object not found"}', False),
+    (400, '{"statusCode":"403","error":"Unauthorized"}', True),
+    (500, "", True),
+])
+def test_deleting_a_hosted_file_twice(monkeypatch, status, body, stops):
+    """A clean-up that stopped halfway must be able to continue, but a real problem still stops it."""
+    from app.services import file_storage
+
+    settings = get_settings().model_copy(update={
+        "auth_mode": "supabase", "storage_mode": "supabase", "supabase_url": "https://example.invalid",
+        "supabase_service_key": SecretStr("sb_secret_test"),
+    })
+    monkeypatch.setattr(file_storage, "get_settings", lambda: settings)
+    monkeypatch.setattr(httpx, "request", lambda method, url, **_: httpx.Response(
+        status, text=body, request=httpx.Request(method, url)))
+    if stops:
+        with pytest.raises(ServiceUnavailableError):
+            file_storage.delete("gone")
+    else:
+        file_storage.delete("gone")
+    with pytest.raises(ServiceUnavailableError):
+        file_storage.read("gone", "")

@@ -25,6 +25,7 @@ class ProviderReply:
 
     output_text: str  # the JSON text written by the model, not validated yet
     raw_response: dict[str, Any]
+    model_id: str | None = None  # the model that the provider names in its answer
     input_tokens: int | None = None
     output_tokens: int | None = None
 
@@ -59,6 +60,7 @@ class ProviderResult:
     input_tokens: int | None
     output_tokens: int | None
     latency_ms: int
+    answered_by: str | None = None  # the model that the provider names. None in mock mode
 
 
 @dataclass(frozen=True)
@@ -138,6 +140,7 @@ class BaseEvaluator(ABC):
             input_tokens=reply.input_tokens if reply else None,
             output_tokens=reply.output_tokens if reply else None,
             latency_ms=int((time.perf_counter() - started) * 1000),
+            answered_by=reply.model_id if reply else None,
         )
 
 

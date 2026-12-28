@@ -32,7 +32,7 @@ function Rubrics() {
 
   return (
     <>
-      <PageHeader title="Rubrics" description="Both AI evaluators and every human evaluator score with exactly these criteria. An approved rubric can never change." />
+      <PageHeader title="Rubrics" description="Both AI evaluators and every judge score with exactly these criteria. An approved rubric can never change." />
       {!data && (failure ? <ErrorState failure={failure} onRetry={reload} /> : <Loading lines={6} />)}
       {data?.length === 0 && <Card><Empty icon={ListChecks} title="No hackathon yet">Rubrics belong to a hackathon.</Empty></Card>}
       {data?.map(({ hackathon, rubrics }) => {
@@ -42,7 +42,7 @@ function Rubrics() {
           <Card key={hackathon.id} flush
             title={hackathon.title}
             description={shown
-              ? <>Version {shown.version}: {shown.title}{shown.approved_at && ` · approved ${dateTime(shown.approved_at)}`}{older > 0 && ` · ${older} other ${older === 1 ? "version" : "versions"}`}</>
+              ? <>Version {shown.version}: {shown.title}{shown.approved_at && `, approved ${dateTime(shown.approved_at)}`}{older > 0 && `. ${older} other ${older === 1 ? "version" : "versions"}`}</>
               : "No rubric yet. Evaluation needs an approved rubric."}
             actions={
               <>

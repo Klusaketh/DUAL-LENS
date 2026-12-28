@@ -2,11 +2,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Hackathon, HackathonReport, ReportRow } from "@/types/api";
-import { meanScore, nextSteps, summarize } from "./overview.ts";
+import { meanScore, nextSteps, ranking, summarize } from "./overview.ts";
 
 const row = (changes: Partial<ReportRow>): ReportRow => ({
   submission_id: "s", team_name: "t", project_title: "p", status: "auto_finalized", total_a: null, total_b: null,
-  difference: null, decision: null, reasons: [], final_score: null, source: null, review_id: null, ...changes,
+  difference: null, decision: null, reasons: [], final_score: null, source: null, review_id: null, has_links: false, links_captured: false, ...changes,
 });
 const report = (submissions: ReportRow[], changes: Partial<HackathonReport> = {}): HackathonReport => ({
   hackathon_id: "h", total_submissions: submissions.length, draft: 0, awaiting_evaluations: 0, evaluating: 0,
@@ -47,7 +47,7 @@ test("the next step follows the state of the hackathon", () => {
   assert.equal(text(hackathon({ status: "draft" }), {}), "Open it for submissions");
   assert.equal(text(hackathon(), { awaiting_evaluations: 6 }), "Start the evaluation of 6 projects");
   assert.equal(text(hackathon({ status: "evaluating" }), { evaluating: 2 }), "Watch the evaluation live");
-  assert.equal(text(hackathon({ status: "evaluating" }), { manual_review_required: 1 }), "1 project waits for a human evaluator");
+  assert.equal(text(hackathon({ status: "evaluating" }), { manual_review_required: 1 }), "1 project waits for a judge");
   assert.equal(text(hackathon({ status: "evaluating" }), {}), "Release the results to the students");
   assert.equal(text(hackathon({ status: "completed" }), {}), undefined);
 });
@@ -60,4 +60,12 @@ test("the mean of scores is exact and has two decimals", () => {
 
 test("no scores give no mean", () => {
   assert.equal(meanScore([]), null);
+});
+
+test("equal final scores share a place", () => {
+  const places = ranking([
+    row({ project_title: "C", final_score: "82.500" }), row({ project_title: "A", final_score: "90.000" }),
+    row({ project_title: "B", final_score: "82.500" }), row({ project_title: "D", final_score: "9.500" }), row({ project_title: "Open" }),
+  ]);
+  assert.deepEqual(places.map((item) => [item.place, item.row.project_title]), [[1, "A"], [2, "B"], [2, "C"], [4, "D"]]);
 });

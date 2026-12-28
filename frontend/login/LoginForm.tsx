@@ -1,8 +1,8 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Alert, Button, Field, fieldBase, inputStyle } from "@/components/ui";
+import { PasswordField } from "@/components/PasswordField";
+import { Alert, Button, Field, inputStyle } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useAction } from "@/lib/hooks";
 
@@ -12,9 +12,7 @@ export function LoginForm() {
   const { login } = useAuth();
   const { busy, error, run } = useAction();
   const emailInput = useRef<HTMLInputElement>(null);
-  const [shown, setShown] = useState(false);
   const [remember, setRemember] = useState(false);
-  const EyeIcon = shown ? EyeOff : Eye;
 
   useEffect(() => {
     const saved = localStorage.getItem(EMAIL_KEY);
@@ -37,27 +35,21 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
-      <Field label="Email">
-        <input ref={emailInput} name="email" type="email" autoComplete="username" required autoFocus
-          placeholder="you@example.com" aria-invalid={error !== null} className={`${inputStyle} h-10`} />
-      </Field>
-      <div className="relative">
-        <Field label="Password">
-          <input name="password" type={shown ? "text" : "password"} autoComplete="current-password" required
-            aria-invalid={error !== null} className={`${fieldBase} mt-1.5 h-10 w-full pl-3 pr-11`} />
+    <>
+      <h1 className="text-[1.75rem] font-semibold tracking-[-0.03em]">Log in</h1>
+      <form method="post" onSubmit={submit} className="mt-7 space-y-4" aria-busy={busy}>
+        <Field label="Email">
+          <input ref={emailInput} name="email" type="email" autoComplete="username" required autoFocus
+            aria-invalid={error !== null} className={`${inputStyle} h-10`} />
         </Field>
-        <button type="button" aria-label={shown ? "Hide password" : "Show password"} aria-pressed={shown} onClick={() => setShown(!shown)}
-          className="absolute bottom-0.5 right-0.5 flex size-9 items-center justify-center rounded-md text-muted transition-colors hover:text-ink">
-          <EyeIcon aria-hidden className="size-4" />
-        </button>
-      </div>
-      <label className="flex w-fit items-center gap-2.5 text-sm text-soft">
-        <input type="checkbox" className="check" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
-        Remember my email on this device
-      </label>
-      <Alert>{error}</Alert>
-      <Button type="submit" busy={busy} className="h-11 w-full bg-ink text-white hover:bg-[#2a2d33]">{busy ? "Signing in…" : "Sign in"}</Button>
-    </form>
+        <PasswordField label="Password" autoComplete="current-password" invalid={error !== null} />
+        <label className="flex w-fit items-center gap-2.5 text-sm text-soft">
+          <input type="checkbox" className="check" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+          Remember my email on this device
+        </label>
+        <Alert>{error}</Alert>
+        <Button type="submit" busy={busy} className="h-11 w-full">{busy ? "Logging in…" : "Log in"}</Button>
+      </form>
+    </>
   );
 }

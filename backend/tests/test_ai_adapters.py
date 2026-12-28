@@ -52,7 +52,7 @@ def run(evaluator: BaseEvaluator, package: Any = None) -> ProviderResult:
 def test_openai_request_and_answer(servers: tuple[FakeServer, FakeServer]) -> None:
     server, _ = servers
     package = make_package()
-    server.answers = [openai_reply(json.dumps(good_output(package)))]
+    server.answers = [openai_reply(json.dumps(good_output(package)), model="test-model")]
 
     result = run(OpenAIEvaluator(settings()), package)
 
@@ -77,7 +77,7 @@ def test_openai_temperature_is_optional(servers: tuple[FakeServer, FakeServer]) 
 def test_claude_request_and_answer(servers: tuple[FakeServer, FakeServer]) -> None:
     _, server = servers
     package = make_package()
-    server.answers = [claude_reply(json.dumps(good_output(package)))]
+    server.answers = [claude_reply(json.dumps(good_output(package)), model="test-model")]
 
     result = run(ClaudeEvaluator(settings()), package)
 

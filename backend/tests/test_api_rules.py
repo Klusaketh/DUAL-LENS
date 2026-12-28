@@ -120,8 +120,13 @@ def test_leader_adds_members_who_share_the_submission(world: World) -> None:
     team = ok(world.client.post(members, json={"email": "Friend@test.example"}, headers=world.student), 201)
     assert [member["member_role"] for member in team["members"]] == ["leader", "member"]
     ok(world.client.get(f"{API}/submissions/{submission_id}", headers=friend))
-    for email in ("evaluator@test.example", "nobody@test.example"):
-        assert error_code(world.client.post(members, json={"email": email}, headers=world.student), 404)
+    # A judge, an unknown address and somebody who already has a team: the answer never tells which it was.
+    answers = set()
+    for email in ("evaluator@test.example", "nobody@test.example", "friend@test.example"):
+        response = world.client.post(members, json={"email": email}, headers=world.student)
+        assert error_code(response, 409) == "CANNOT_ADD_MEMBER"
+        answers.add(response.json()["error"]["message"])
+    assert len(answers) == 1
 
 
 @pytest.mark.parametrize(

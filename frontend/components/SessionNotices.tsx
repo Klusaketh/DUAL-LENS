@@ -72,7 +72,7 @@ function SessionDialog({ open, email, onClose }: { open: boolean; email: string;
     <dialog {...modal} aria-labelledby="session-title"
       className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-line bg-surface p-0 text-ink shadow-popover">
       {open && (
-        <form onSubmit={submit} className="space-y-4 p-6">
+        <form method="post" onSubmit={submit} className="space-y-4 p-6">
           <div>
             <h2 id="session-title" className="text-base font-semibold">Log in again</h2>
             <p className="mt-1 text-sm text-muted">

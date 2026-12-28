@@ -35,7 +35,7 @@ export function CriteriaComparison({ rubric, submission, evaluationA, evaluation
     <section aria-labelledby="criteria-title" className="min-w-0 rounded-xl border border-line bg-surface shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
         <div>
-          <h2 id="criteria-title" className="text-[0.9375rem] font-semibold">Criterion-wise comparison</h2>
+          <h2 id="criteria-title" className="text-[0.9375rem] font-semibold">Criterion by criterion</h2>
           <p className="mt-0.5 text-[0.8125rem] text-muted">
             {flagged.length
               ? `${flagged.length} ${flagged.length === 1 ? "criterion has" : "criteria have"} a large difference between A and B.`
@@ -51,11 +51,11 @@ export function CriteriaComparison({ rubric, submission, evaluationA, evaluation
           <thead className="border-y border-line bg-canvas text-xs text-muted">
             <tr>
               <th scope="col" className="py-2.5 pl-5 pr-3 font-medium">Criterion</th>
-              <th scope="col" className="w-16 py-2.5 pr-3 font-medium"><span className="flex items-center gap-1.5"><SlotMark slot="A" className="size-4.5 text-[0.625rem]" /> A</span></th>
+              <th scope="col" className="w-16 py-2.5 pr-3 font-medium"><span className="flex items-center gap-1.5"><SlotMark slot="A" className="size-5 text-[0.6875rem]" /></span></th>
               <th scope="col" className="hidden w-[30%] py-2.5 pr-3 font-medium md:table-cell">
-                <span className="flex justify-between font-mono text-[0.625rem] uppercase tracking-[0.08em]"><span>← A</span><span>B →</span></span>
+                <span className="sr-only">Both scores as bars</span>
               </th>
-              <th scope="col" className="w-16 py-2.5 pr-3 font-medium"><span className="flex items-center gap-1.5"><SlotMark slot="B" className="size-4.5 text-[0.625rem]" /> B</span></th>
+              <th scope="col" className="w-16 py-2.5 pr-3 font-medium"><span className="flex items-center gap-1.5"><SlotMark slot="B" className="size-5 text-[0.6875rem]" /></span></th>
               <th scope="col" className="w-24 py-2.5 pr-3 font-medium sm:w-48">Difference</th>
               <th scope="col" className="w-12 py-2.5 pr-5"><span className="sr-only">Details</span></th>
             </tr>
@@ -83,7 +83,7 @@ export function CriteriaComparison({ rubric, submission, evaluationA, evaluation
                         <span className={`inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums ${difference.flagged ? "font-medium text-warning-ink" : "text-soft"}`}>
                           {difference.flagged && <TriangleAlert aria-hidden className="size-3.5 text-warning" />}
                           {score(difference.difference)}
-                          {difference.flagged && <span className="hidden font-normal sm:inline">· Large difference</span>}
+                          {difference.flagged && <span className="hidden font-normal sm:inline"><span className="font-normal">Large difference</span></span>}
                         </span>
                       ) : <span className="text-muted">–</span>}
                     </td>

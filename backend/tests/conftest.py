@@ -3,10 +3,11 @@
 Every test gets its own empty database and upload folder: a SQLite file by default, or
 a fresh PostgreSQL database when TEST_DATABASE_URL is set (see tests/postgres.py).
 AI_MODE is always "mock" and the keys are fake, so no test can ever call a paid API,
-whatever is in backend/.env.
+whatever is in backend/.env. No test can reach another computer (`no_other_computer`).
 """
 
 import os
+import socket
 
 os.environ.update(
     DEPLOYMENT_MODE="local",
@@ -22,11 +23,12 @@ os.environ.update(
     ANTHROPIC_API_KEY="test-anthropic-key",
     ANTHROPIC_MODEL_ID="test-claude-model",
     JWT_SECRET="only-for-automated-tests-0123456789-abcdef",
-    SCORE_THRESHOLD="5",
 )
 
 from collections.abc import Iterator  # noqa: E402
+from ipaddress import ip_address  # noqa: E402
 from pathlib import Path  # noqa: E402
+from typing import Any  # noqa: E402
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -34,7 +36,9 @@ from sqlalchemy import Engine  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
 from app.database.session import configure_database, create_tables  # noqa: E402
-from app.security.rate_limit import evaluation_limiter, login_limiter  # noqa: E402
+from app.security.rate_limit import ALL_LIMITERS  # noqa: E402
+from app.services import system_checks  # noqa: E402
+from app.utils import request_log  # noqa: E402
 from tests import postgres  # noqa: E402
 from tests.helpers import World  # noqa: E402
 
@@ -50,9 +54,40 @@ def postgres_admin() -> Iterator[Engine | None]:
     try:
         yield admin
     finally:
-        with admin.connect() as connection:
-            connection.exec_driver_sql(f'DROP DATABASE IF EXISTS "{postgres.TEMPLATE}"')
-        admin.dispose()
+        postgres.finish(admin)
+
+
+@pytest.fixture(autouse=True)
+def no_other_computer(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
+    """Every test fails that tries to reach another computer, also when the program catches the error.
+
+    Fake services never get this far. The test database is on this computer (tests/postgres.py).
+    """
+    tried: list[str] = []
+    connect, look_up = socket.socket.connect, socket.getaddrinfo
+
+    def refuse(host: Any) -> None:
+        name = host.decode() if isinstance(host, bytes) else str(host or "localhost")
+        if name not in ("localhost", "::1", "testserver") and not name.startswith("127."):
+            tried.append(name)
+            raise ConnectionRefusedError(f"A test tried to reach {name}")
+
+    def connect_here(self: socket.socket, address: Any) -> None:
+        if self.family in (socket.AF_INET, socket.AF_INET6):
+            refuse(address[0])
+        connect(self, address)
+
+    def look_up_here(host: Any, *args: Any, **kwargs: Any) -> Any:
+        try:
+            ip_address(str(host))  # already an address: nobody is asked for it
+        except ValueError:
+            refuse(host)
+        return look_up(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", connect_here)
+    monkeypatch.setattr(socket, "getaddrinfo", look_up_here)
+    yield tried
+    assert tried == []
 
 
 @pytest.fixture(autouse=True)
@@ -69,8 +104,10 @@ def empty_database(
     database = configure_database(url)
     if database.is_sqlite:
         create_tables()
-    login_limiter.reset()
-    evaluation_limiter.reset()
+    for limiter in ALL_LIMITERS:
+        limiter.reset()
+    system_checks.forget()
+    request_log.reset()
     yield
     database.engine.dispose()
     if postgres_admin is not None:

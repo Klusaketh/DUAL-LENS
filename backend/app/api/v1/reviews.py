@@ -15,7 +15,8 @@ from app.schemas.evaluations import (
 )
 from app.schemas.hackathons import RubricOut
 from app.security.permissions import CurrentUser, EvaluatorUser
-from app.services import manual_review_service
+from app.config import get_settings
+from app.services import manual_review_service, studies
 from app.services.evaluation_views import evaluation_out, evaluation_pair, latest_job, verification_out
 
 router = APIRouter(prefix="/reviews", tags=["Human review"])
@@ -34,7 +35,11 @@ def get_review(review_id: uuid.UUID, user: CurrentUser, db: Db) -> ReviewOut:
     job = latest_job(db, submission)
     evaluation_a, evaluation_b = evaluation_pair(job)
     reviewer = db.get(User, review.reviewer_id) if review.reviewer_id else None
+    demo = get_settings().ai_mode == "mock" and get_settings().deployment_mode == "local"
+    advisory = next((r.readings for r in studies.history(db, submission.id) if r.trial == 0), None)
     return ReviewOut(
+        advisory_available=demo and studies.advisory_eligible(review.verification_result),
+        advisory=advisory,
         review_id=review.id,
         status=review.status,
         can_finalize=manual_review_service.can_finalize(db, user, review),
@@ -45,6 +50,7 @@ def get_review(review_id: uuid.UUID, user: CurrentUser, db: Db) -> ReviewOut:
         evaluation_b=evaluation_out(evaluation_b),
         verification=verification_out(db, submission),
         injection_findings=job.injection_findings if job else [],
+        redaction_summary=job.redaction_summary if job else {},
         reviewer_name=reviewer.full_name if reviewer else None,
         human_scores=[
             HumanScoreOut(criterion_key=row.criterion.criterion_key, score=row.score) for row in review.scores

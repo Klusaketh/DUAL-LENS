@@ -24,12 +24,24 @@ class LoginResponse(ResponseModel):
     user: UserOut
 
 
+class LogoutRequest(RequestModel):
+    everywhere: bool = False
+
+
 class UserUpdate(RequestModel):
     full_name: Annotated[str, text_field(1, 120)]
 
 
+class AccountDeletion(RequestModel):
+    email: Annotated[str, text_field(3, 320)]
+
+
 class RoleUpdate(RequestModel):
     role: UserRole
+
+
+class StatusUpdate(RequestModel):
+    is_active: bool
 
 
 class PersonOut(ResponseModel):

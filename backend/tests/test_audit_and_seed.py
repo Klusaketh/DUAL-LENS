@@ -3,16 +3,25 @@
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.database.session import write_session
 from app.seed import DEMO_HACKATHON, seed_base, seed_demo
 from tests.helpers import World, error_code, idempotency, ok
+from tests.postgres import owner_session
 
 API = "/api/v1"
 
 
-def chain(world: World) -> dict:
-    return ok(world.client.get(f"{API}/audit-logs/verify", headers=world.admin))
+def chain(world: World, query: str = "") -> dict:
+    return ok(world.client.get(f"{API}/audit-logs/verify{query}", headers=world.admin))
+
+
+def remove_protection(db: Session, table: str, *triggers: str) -> None:
+    """Somebody with full access to the database can do this. The limited roles of a server cannot."""
+    on_table = f" ON {table}" if db.get_bind().dialect.name == "postgresql" else ""
+    for trigger in triggers:
+        db.execute(text(f"DROP TRIGGER {trigger}{on_table}"))
 
 
 def test_every_important_action_is_recorded(world: World) -> None:
@@ -29,7 +38,8 @@ def test_every_important_action_is_recorded(world: World) -> None:
         "EVALUATION_STARTED", "EVALUATION_COMPLETED", "EVALUATION_COMPLETED", "VERIFICATION_DECIDED",
         "MANUAL_REVIEW_FINALIZED", "RESULTS_RELEASED",
     ]
-    assert chain(world) == {"ok": True, "records_checked": 16, "first_broken_sequence_no": None}
+    report = chain(world)
+    assert (report["ok"], report["records_checked"], report["first_broken_sequence_no"]) == (True, 16, None)
     only_one = ok(world.client.get(f"{path}&action=VERIFICATION_DECIDED", headers=world.organizer))["items"]
     assert only_one[0]["details"]["difference"] == "7.00"
     assert error_code(world.client.get(f"{API}/audit-logs", headers=world.organizer), 422)  # hackathon needed
@@ -46,13 +56,28 @@ def test_every_important_action_is_recorded(world: World) -> None:
 )
 def test_tampering_with_the_log_is_found(world: World, attack: str) -> None:
     world.open_hackathon()
-    with write_session() as db:  # someone with full database access removes the protection first
-        on_table = " ON audit_logs" if db.get_bind().dialect.name == "postgresql" else ""
-        for trigger in ("trg_audit_logs_no_update", "trg_audit_logs_no_delete"):
-            db.execute(text(f"DROP TRIGGER {trigger}{on_table}"))
+    with owner_session() as db:
+        remove_protection(db, "audit_logs", "trg_audit_logs_no_update", "trg_audit_logs_no_delete")
         db.execute(text(attack))
         db.commit()
-    assert chain(world) == {"ok": False, "records_checked": 2, "first_broken_sequence_no": 3}
+    report = chain(world)
+    assert (report["ok"], report["records_checked"], report["first_broken_sequence_no"]) == (False, 2, 3)
+
+
+def test_removing_the_newest_entries_is_found_with_a_checkpoint(world: World) -> None:
+    world.open_hackathon()
+    before = chain(world)
+    checkpoint = f"?checkpoint_no={before['records_checked']}&checkpoint_hash={before['last_hash']}"
+    assert chain(world, checkpoint)["checkpoint_ok"] is True
+    with owner_session() as db:
+        remove_protection(db, "audit_logs", "trg_audit_logs_no_delete")
+        db.execute(text("DELETE FROM audit_logs WHERE sequence_no = :last"), {"last": before["records_checked"]})
+        db.commit()
+    assert chain(world)["ok"] is True  # the rest still fits together, so the chain alone does not notice it
+    after = chain(world, checkpoint)
+    assert (after["ok"], after["checkpoint_ok"]) == (False, False)
+    half = world.client.get(f"{API}/audit-logs/verify?checkpoint_no=1", headers=world.admin)
+    assert error_code(half, 422) == "VALIDATION_ERROR"
 
 
 def test_demo_data_gives_the_six_expected_results(client: TestClient) -> None:

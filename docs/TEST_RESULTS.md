@@ -1,5 +1,260 @@
 # Dual Lens — Test Results
 
+## Standalone presentation · 28 December 2026
+
+The static build passed in local Chromium at 360, 390 and 1440 pixels. Checked the six example projects, filters, three evaluation outcomes including 80 and 85 → 82.5, horizontal fit and the absence of requests to external hosts. The deployed HTML, script, stylesheet and Academy logo returned HTTP 200. These checks cover only the public sample walkthrough.
+
+## Branch verification · 28 December 2026
+
+- The SQLite run before adding the staging launcher passed 903 tests, with 32 PostgreSQL-only skips. A Python database adapter emitted a deprecation warning.
+- The frontend type check and production build succeeded. All 56 unit tests and 11 Chromium scenarios passed. The first browser run used the system Python interpreter and failed before the tests started. Pointing `PYTHON` at the virtual environment interpreter fixed it.
+- The focused run of `test_staging.py`, `test_marks_limit.py` and `test_test_plan.py` passed 72 tests. The suites overlap.
+- An isolated staging database recorded all 22 application migrations. All 39 public tables had row-level security enabled. The submissions bucket was private. This verifies schema configuration only.
+
+## Academy demo update on 2.1 · 28 December 2026
+
+These checks ran in a Linux workspace with invented submissions, local databases and simulated external services. Python 3.12.16, Node 24.24.0 and local PostgreSQL 16.2 were used. Each row is a separate run. The suites overlap.
+
+| Check | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| Backend full suite on SQLite | 902 | 0 | 32 |
+| Backend full suite on PostgreSQL | 934 | 0 | 0 |
+| Final focused rerun on SQLite | 89 | 0 | 31 |
+| Final focused rerun on PostgreSQL | 120 | 0 | 0 |
+| Frontend unit tests | 56 | 0 | 0 |
+| Chromium browser suite | 11 | 0 | 0 |
+
+The full backend suites ran before the last change to avoid repeating slide titles. The focused runs then covered the new regression and claim checking, reporting, studies, the inclusive five-mark rule, schema, permissions, backup recovery and the test plan. SQLite skips cases specific to PostgreSQL. There was one Python datetime adapter deprecation warning in the full SQLite run. The local PostgreSQL server was disposable and used test-only durability settings. The tests establish behaviour, not a production recovery time.
+
+The website passed TypeScript checking and a production build. An early browser run timed out selecting the event in admin settings. A phone check also timed out at login during overlapping test runs. The model dropdown has a specific accessible name now. The subsequent standalone browser suites passed. The final browser flow checks the selected CSV, locked event, repeat study, independent third opinion, quote from an actual slide body, blank judge scores, invalid quarter marks, typed confirmations, results release and certificate. The demo startup check reached both the API readiness route and login page.
+
+Commands run from `backend` included `python -m pytest -q --maxfail=6` with and without `TEST_DATABASE_URL`. The focused rerun selected `test_claim_checker.py`, `test_criterion_reports.py`, `test_studies.py`, `test_marks_limit.py`, `test_postgres_schema.py`, `test_database_roles.py`, `test_backup.py`, `test_access_matrix.py` and `test_test_plan.py`. Frontend checks used `npm run typecheck`, `npm test`, `next build` and `npm run test:browser`. The root command was `python run_demo.py --check`. The local browser used an installed Chromium executable and localhost services. The local Node process was configured to avoid external update requests.
+
+## Original version 2.1 results supplied with the archive (2026-12-28)
+
+Not released yet. Same rules as below: Linux, invented data, mocked AI providers, fake answers of GitHub, ClamAV and Supabase, and a PostgreSQL server on the same computer. No paid service was called, and no code of a project was executed. New: a lock in the tests stops every connection to another computer.
+
+| Run | Passed | Failed | Skipped |
+|---|---|---|---|
+| Backend on SQLite, Python 3.13.18 | **891** | 0 | 32 (the PostgreSQL-only tests) |
+| Backend on SQLite, Python 3.11.18 | **891** | 0 | 32 |
+| Backend on PostgreSQL 17.12, Python 3.13.18 | **923** | 0 | 0 |
+| Backend on PostgreSQL 17.12, Python 3.11.18 | **923** | 0 | 0 |
+| Website: unit tests, Node.js 22.24 and 24.24, new `npm ci` for both | **56** | 0 | 0 |
+| Website: type check and production build, Node.js 22.24 and 24.24 | no errors, built | – | – |
+| Browser tests of the complete program, Chromium | **9** | 0 | 0 |
+
+27 backend tests and 3 website tests are new. No test was removed. Five older tests check more than before: the sentence about claims of a team, the rights for the second download, the duration of a restore, the role in the log line, and the first sentence about the limits of the comparison.
+
+**Fixed problems, before and after.** The same check ran with the old and the new code.
+
+| Check | 2.0 | 2.1 | Test |
+|---|---|---|---|
+| 3 documents are there, and 5 more arrive at the same moment, PostgreSQL | 8 documents | 5 documents, three uploads are refused | `test_files_that_arrive_at_the_same_moment_respect_the_limit` |
+| The same on SQLite | 5 documents | 5 documents | the same test |
+| A document that was never checked, while the virus check is required | evaluated | checked first. Held when the check finds something, no start when it does not answer | `test_an_old_file_is_checked_before_its_evaluation`, `test_a_held_file_reaches_no_evaluator_and_nobody_can_open_it`, `test_without_an_answer_of_the_scanner_no_evaluation_starts` |
+| The same evaluation is delivered twice | a judge gets the project without a reason | runs once, automatic result | `test_a_job_that_is_delivered_twice_runs_once`, `test_two_workers_cannot_run_the_same_job` |
+| Two projects keep the README of the starter project, with an example password in it | 100 % the same words, and shown as an equal passage | 0 %, no passage | `test_everything_is_compared_without_secrets` |
+| A project without readable text and code | its pairs count as compared | "2 of 3 pairs could not be compared" | `test_what_could_not_be_compared_is_unknown_and_not_zero` |
+
+**The 5-mark rule**, through the whole program: 80 and 85 → 82.5, 85 and 80 → 82.5, 90 and 90 → 90, all automatic. 79.5 and 85, 78 and 85 → a judge decides. An answer that has a total but is incomplete, has invented quotes or comes from another model never gives an automatic result (`test_a_total_in_the_answer_is_not_enough`).
+
+**Recovery exercise** with the demo projects on PostgreSQL 17.12. The API ran as `dual_lens_app` and the worker as `dual_lens_worker`. Six projects were evaluated, three of them decided by a judge, and the results were released. Then the database and all documents were deleted and restored from a copy.
+
+| Check | Result |
+|---|---|
+| Copy, and its test in a separate empty database | 382 rows, 83 audit entries, 6 documents. The restore and all checks took 0.4 seconds |
+| From an empty database to a server that answers | 3 to 5 seconds (three runs). The search for the copy and the decisions of people are not included |
+| Rows in all 36 tables | Same numbers. 21 rows are not part of a copy and are made again: 20 migrations and the sign of life of the worker |
+| Documents, final scores, audit log | Unchanged and valid. No project has two results |
+| Triggers (51), policies (63), Row Level Security (36 tables), rights of both logins | Same as before |
+| Login from before the copy | Refused |
+| API login changes a result, deletes an audit entry, switches off a rule. Worker login writes a judge decision, reads logins | All five refused by the database |
+| Worker killed, then `python -m app.alerts` | Reports `worker_silent` and ends with an error. After a restart of the worker: nothing to report |
+
+**Update and way back** with the demo projects, on SQLite and on PostgreSQL:
+
+| Check | Result |
+|---|---|
+| Database of 2.0 → 2.1 | No migration. All tables have the same rows, except the new logins of the check |
+| 2.1 → 2.0 → 2.1, and 2.1 → 1.2 → 2.1, on the same database | All pages open. The older programs also show and decide a project that 2.1 held. Results released, audit log valid |
+| Evaluations that waited during the update (PostgreSQL with a worker) | Closed without a result, started again, finished |
+
+**Refused requests:** every address of the API was called as 8 kinds of people. All refused requests together changed no row in any table and no file, except the entries of the audit log about the refusals (`test_refused_requests_change_nothing`).
+
+**Protections broken on purpose:** 21 changes, one at a time, each took away one protection of this version. The tests noticed 20. For the missing one (the lock of an evaluation that two workers get at once) a new test was written, and now all 21 are noticed.
+
+**Speed of the comparison** with about 200 KB of code for each project, on the same computer: 40 projects 5 seconds as before, 180 projects 22 seconds (2.0: 14), because all texts are cleaned first.
+
+**Known problems in packages** (checked again on 2026-12-28): website 0, backend 1 (`pillow`, still no fix available).
+
+**Not tested:** the same list as for 2.0 below.
+
+## Version 2.0 (2026-12-27)
+
+Not released yet. Linux, invented data, mocked AI providers, fake answers of GitHub, ClamAV and Supabase, and a PostgreSQL server on the same computer. No paid service was called, and no code of a project was executed.
+
+| Run | Passed | Failed | Skipped |
+|---|---|---|---|
+| Backend on SQLite, Python 3.13.18 | **864** | 0 | 32 (the PostgreSQL-only tests) |
+| Backend on SQLite, Python 3.11.18 | **864** | 0 | 32 |
+| Backend on PostgreSQL 17, Python 3.13.18 | **896** | 0 | 0 |
+| Backend on PostgreSQL 17, Python 3.11.18 | **896** | 0 | 0 |
+| Website: unit tests, Node.js 22.24 and 24.24 | **53** | 0 | 0 |
+| Website: type check and production build, Node.js 22.24 and 24.24 | no errors, built | – | – |
+| Browser tests of the complete program, Chromium | **9** | 0 | 0 |
+
+On PostgreSQL the program connects with a login that has only the rights of the two limited roles, never as the owner.
+Both Python environments were new and installed only with `python -m pip install -r requirements.txt`.
+
+**How the number of backend tests grew**
+
+| After | SQLite | PostgreSQL |
+|---|---|---|
+| Phase 1 (version 1.2) | 535 passed, 30 skipped | 565 passed |
+| Phase 2 | 654 passed, 30 skipped | 684 passed |
+| Phase 3 | 696 passed, 32 skipped | 728 passed |
+| Phase 4 | 705 passed, 32 skipped | 737 passed |
+| Phase 5 | 864 passed, 32 skipped | 896 passed |
+
+New test files: `test_file_security.py`, `test_api_protection.py`, `test_archive.py`, `test_document_reader.py`, `test_second_factor.py`, `test_packages.py`, `test_monitoring.py`, `test_backup.py`, `test_pipeline.py`, `test_similarity.py` and `test_test_plan.py`. [SECURITY_TEST_PLAN.md](SECURITY_TEST_PLAN.md) shows the test for every required case.
+
+**The seven mandatory cases**, through the whole program with the real libraries of both providers and fake servers:
+
+| A | B | Result |
+|---|---|---|
+| 80 | 85 | finalized automatically, 82.5 |
+| 85 | 80 | finalized automatically, 82.5 |
+| 78 | 85 | a judge decides |
+| 90 | 90 | finalized automatically, 90 |
+| valid | failed | a judge decides |
+| invalid | valid | a judge decides |
+| incomplete | incomplete | a judge decides |
+
+**Known problems in packages:** website 0, backend 1 (`pillow`, no fix available, see [RISKS_AND_LIMITATIONS.md](RISKS_AND_LIMITATIONS.md)). All 60 backend packages can be downloaded with their fingerprints for Windows (Python 3.11 and 3.13), and all 58 for macOS.
+
+**Update and way back**, with the demo projects, on SQLite and on PostgreSQL:
+
+| Check | Result |
+|---|---|
+| Database of 1.1 → 2.0 | All 337 rows in 29 tables unchanged. Audit log valid. Waiting projects were decided and released |
+| Database of 1.2 → 2.0 | All 344 rows in 30 tables unchanged, the rest as above |
+| Evaluations that waited during the update | Closed without a result, started again, finished |
+| Copy made with the new tool from 1.1 and 1.2 | Tested by the tool, restored, and the older program worked with it. Same documents |
+| Program 1.2 on a database of 2.0 | The whole demo works |
+
+**Checked by hand** (own scripts with Chromium on the production build):
+
+- **36 views with the Content Security Policy:** no violation. A script inside a page, a script in a link, a request to another server and a foreign frame were stopped.
+- **54 views with axe-core** (WCAG 2.1 A and AA, best practices), light and dark, desktop and 390 px wide. One problem was found and fixed: a page that cannot be opened had no main heading. After that no problem was left, and no page is wider than the screen.
+- **`backend/start.sh` in hosted mode** with the local PostgreSQL: the API ran as `dual_lens_app` and the worker as `dual_lens_worker`. It refused a missing worker address, the login of the owner, the demo login on a hosting service, and another marks limit.
+- **Second login step** with a simulated login service, **database certificate** with a wrong and a right one, and very large documents (all three in Phase 2).
+- All 22 diagrams in the documents can be drawn.
+
+**Measured**
+
+| What | Result |
+|---|---|
+| Comparison of all projects, about 200 KB of code each | 40 projects 3.3 s, 200 projects 18.9 s |
+| Similarity of 106 public packages (2,952 pairs) | 2,946 low. The 6 others are really related |
+| The same code with other names everywhere | Found for 75 of 76 packages |
+| Length of the text for the evaluators | About 10 % longer than before |
+| "Start evaluation" with 60 projects | 11 s. Other people wait at most 1.1 s for the audit log (10.5 s before the last change) |
+
+**Tests that changed since version 1.2.** None was removed without a replacement, and none checks less than before.
+
+| Tests | Reason |
+|---|---|
+| `test_document_processor.py` → `test_document_reader.py` | The code moved into the separate process |
+| Similarity in `test_appeals.py` → `test_similarity.py` | New comparison with places |
+| `test_launch.py`, `test_retrieval.py`, `test_redaction.py`, `test_phase2.py` | The evidence is one text now, and the reader for GitHub lists all files |
+| `test_ai_adapters.py`, `test_integration.py` | An answer must name the configured model |
+| `test_workspaces.py`, `test_launch.py` | An outage of the storage is a clear 503 |
+| `test_database_roles.py`, `test_access_matrix.py`, `test_integrity.py`, `test_security.py` | New tables and endpoints |
+| `test_marks_limit.py` | One evaluation that cannot be saved is reported, and the others go on |
+
+**Not tested:** a real Supabase project, Render, Vercel, GitHub Actions, real OpenAI and Anthropic models, real e-mails, a real ClamAV server, Windows, Firefox and Safari. Nothing was pushed, so the new checks on GitHub have never run.
+
+## Security hardening, phase 1 (2026-12-27)
+
+Version 1.2.0, not released yet. Linux, invented data, mocked AI providers, fake answers of GitHub, ClamAV and Supabase, and a PostgreSQL server on the same computer. No request left the computer for an evaluation.
+
+| Run | Result |
+|---|---|
+| Backend on SQLite, Python 3.13.18 | **535 passed, 30 skipped** (the PostgreSQL-only tests) |
+| Backend on SQLite, Python 3.11.18 | 535 passed, 30 skipped |
+| Backend on PostgreSQL 17.12, Python 3.13.18 | **565 passed** |
+| Backend on PostgreSQL 17.12, Python 3.11.18 | 565 passed |
+| Website: type check and production build | no errors, built |
+| Website: unit tests, Node.js 22.24 and 24.24 | 37 passed |
+| Known security problems | website packages 0, backend packages 1 (`pillow`, no fix available, see below) |
+
+On PostgreSQL the program connects with a login that has only the rights of the two limited roles, never as the owner.
+
+New test files:
+
+| File | Tests | What it covers |
+|---|---|---|
+| `test_redaction.py` | 89 | Secrets and identities in every kind of text, both evaluators get the same cleaned package, nothing is sent when cleaning fails, server log, audit log and error messages |
+| `test_integrity.py` | 33 | Rules inside the database, no decision without its audit entry |
+| `test_marks_limit.py` | 32 | The limit of 5 marks: settings, requests, start checks and the database |
+| `test_sessions.py` | 22 | Logging out, blocking, copied tokens, login limits, audit entries |
+| `test_database_roles.py` | 13 | What the two database logins can and cannot do (PostgreSQL only) |
+| `test_access_matrix.py` | 7 | Every endpoint, called by eight kinds of people, compared with [ACCESS_CONTROL_MATRIX.md](ACCESS_CONTROL_MATRIX.md) |
+
+The mandatory pairs, through the whole API and with exact decimals:
+
+| A | B | Result |
+|---|---|---|
+| 80 | 85 | finalized automatically, 82.5 |
+| 85 | 80 | finalized automatically, 82.5 |
+| 78 | 85 | a judge decides |
+| 90 | 90 | finalized automatically, 90 |
+
+Other checks:
+
+- **Do the tests notice a missing protection?** 17 protections were broken on purpose, one at a time. Two tests were too weak and were made stricter. After that every broken protection made at least one test fail.
+- **Update of existing data:** a SQLite and a PostgreSQL database of version 1.1 with the demo projects. All 337 rows in 29 PostgreSQL tables had the same values afterwards, the audit log stayed valid, and the waiting projects could be decided and released.
+- **`backend/start.sh` in hosted mode** with the local PostgreSQL: the API ran as `dual_lens_app` and the worker as `dual_lens_worker`. It refused the owner's login, a missing worker address, the demo login on a hosting service, and another marks limit.
+- **Chromium on the production build:** the whole demo from the evaluation to the certificate; a document with secrets shows the notice to the organizer; a copied token stops working after logging out, after "Log out on all devices" and after blocking the account; the three answers of the audit checkpoint. 30 views (light, dark, 390 px wide) with axe-core: no problems, none is wider than the screen.
+
+Changed tests of version 1.1: none was removed. One has a new name because a login token now also holds the ID of the login. Twelve were adapted to stricter rules, for example because the database now refuses a change that the test makes, or because a leader gets the same answer for every reason. None checks less than before.
+
+**Why two tests failed on PostgreSQL before version 1.1:**
+
+1. `test_tc_int_06_two_simultaneous_decisions`: two judges decided at the same moment. The second one waited for the lock of the first and then went on with the state it had read before the wait. The status step refused it, but with the error `INVALID_STATE` instead of `ALREADY_FINALIZED`. Only one result was saved. SQLite locks earlier, so the problem did not show there. Version 1.1 reads the project again after the wait. Repeated 15 times without a failure.
+2. `test_every_endpoint_except_health_and_login_needs_a_login`: the list of public endpoints in the test was older than the certificate check, which is public on purpose. It failed on both databases. Version 1.1 names the public endpoints. No login rule was loosened.
+
+`pillow`: the known problem (CVE-2026-137940) is in a calculation function for images. Neither this program nor `python-pptx`, the only package that needs it, calls that function.
+
+**Not tested:** a real Supabase project, Render, Vercel, GitHub Actions, real OpenAI and Anthropic models, real e-mails, a real ClamAV server, Windows, Firefox and Safari.
+
+## Launch preparation (2026-12-26)
+
+Linux, mocked AI providers, fake GitHub, fake ClamAV and fake Supabase answers.
+
+| Run | Result |
+|---|---|
+| Backend on SQLite, Python 3.11.18 | **334 passed, 17 skipped** (the PostgreSQL-only tests) |
+| Backend on SQLite, Python 3.13 | 334 passed, 17 skipped |
+| Backend on PostgreSQL 16, Python 3.13 | **351 passed** |
+| Website: unit tests, type check, production build | 33 passed, no errors, built |
+| Known security problems | website packages 0, backend packages 1 (`pillow`, no fix available) |
+
+Checked by hand-written browser scripts in Chromium, on the production build:
+
+- The whole demo: start the evaluation, decide three projects as a judge, release, student result, certificate, printed certificate (one A4 page).
+- A new project with a real GitHub link: hand in with agreement, close, read the link (this repository, 20 files), evaluate, open the code as a judge.
+- Invite a new judge, accept with a new account, open the queue.
+- An event with one project: the page shows the result by itself, 2 seconds after "Start evaluation", without a reload.
+- 34 views with axe-core (WCAG 2.1 A and AA, best practices), light and dark: the first run found four problems, after the fixes none are left.
+- 21 pages at 390 px width: none is wider than the screen.
+- Signing in with JavaScript switched off: the password no longer appears in the address.
+
+Checked with `backend/start.sh` and a local PostgreSQL 16: the API and the worker run together, six demo projects were evaluated in 13.5 seconds (mock mode), and both programs needed 262 MB of memory.
+
+**Not tested:** `render.yaml` on Render, the website on Vercel, real OpenAI and Anthropic models, a real Supabase project, real e-mails, a real ClamAV server, Windows, Firefox and Safari. The sign-up screens were only looked at with a simulated session.
+
 ## Pilot features
 
 Participation certificate checkpoint on local PostgreSQL passed 46 tests across appeals, schema and verification. SQLite passed 31 tests across appeals, cost guard and verification after adding per-model estimates. Frontend passed 26 unit tests.

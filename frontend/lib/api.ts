@@ -6,6 +6,8 @@ const TOKEN_KEY = "dual-lens-token";
 /** A normal request gives up after this time. AI evaluations run in the background, so no request waits for a model. */
 const TIMEOUT_MS = 30_000;
 const UPLOAD_TIMEOUT_MS = 120_000;
+/** For work on all projects of a hackathon at once: starting the evaluation, or comparing them. */
+export const LONG_TIMEOUT_MS = 120_000;
 
 /** Sent when the server says the login has ended. The open page stays, so nothing typed is lost. */
 export const SESSION_EXPIRED = "dual-lens:session-expired";
@@ -50,7 +52,9 @@ function networkError(): ApiError {
 
 const timeoutError = () => new ApiError(0, "TIMEOUT", "The server did not answer in time. Please try again.");
 
-async function send(method: string, path: string, body?: unknown, idempotencyKey?: string, revision?: string): Promise<Response> {
+async function send(
+  method: string, path: string, body?: unknown, idempotencyKey?: string, revision?: string, timeout = TIMEOUT_MS,
+): Promise<Response> {
   const headers: Record<string, string> = {};
   const currentToken = token.get();
   if (currentToken) headers.Authorization = `Bearer ${currentToken}`;
@@ -65,7 +69,7 @@ async function send(method: string, path: string, body?: unknown, idempotencyKey
       headers,
       cache: "no-store",
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeout),
     });
   } catch (problem) {
     throw problem instanceof DOMException && problem.name === "TimeoutError" ? timeoutError() : networkError();
@@ -122,18 +126,19 @@ async function json<T>(response: Promise<Response>): Promise<T> {
 }
 
 export const api = {
-  get: <T>(path: string) => json<T>(send("GET", path)),
+  get: <T>(path: string, timeout?: number) => json<T>(send("GET", path, undefined, undefined, undefined, timeout)),
   /** Pass an idempotency key for actions that must never happen twice. */
-  post: <T>(path: string, body?: unknown, idempotencyKey?: string) =>
-    json<T>(send("POST", path, body, idempotencyKey)),
+  post: <T>(path: string, body?: unknown, idempotencyKey?: string, timeout?: number) =>
+    json<T>(send("POST", path, body, idempotencyKey, undefined, timeout)),
   patch: <T>(path: string, body: unknown, revision?: string) => json<T>(send("PATCH", path, body, undefined, revision)),
+  put: <T>(path: string, body: unknown) => json<T>(send("PUT", path, body)),
   delete: (path: string) => json<void>(send("DELETE", path)),
 
   upload: sendFile,
 
   /** Downloads need the login header, so a plain link would not work. */
-  download: async (path: string, filename: string) => {
-    const url = URL.createObjectURL(await (await send("GET", path)).blob());
+  download: async (path: string, filename: string, timeout?: number) => {
+    const url = URL.createObjectURL(await (await send("GET", path, undefined, undefined, undefined, timeout)).blob());
     const link = document.createElement("a");
     link.href = url;
     link.download = filename;

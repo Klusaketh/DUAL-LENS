@@ -64,6 +64,7 @@ def job_out(job: EvaluationJob) -> JobOut:
         input_package_hash=job.input_package_hash,
         input_truncated=job.input_truncated,
         injection_findings=job.injection_findings,
+        redaction_summary=job.redaction_summary,
         started_at=job.started_at,
         completed_at=job.completed_at,
         evaluations=[EvaluationSummary(**_summary_fields(e)) for e in evaluation_pair(job) if e],

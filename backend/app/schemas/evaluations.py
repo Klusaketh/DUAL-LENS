@@ -50,6 +50,7 @@ class JobOut(ResponseModel):
     input_package_hash: str
     input_truncated: bool
     injection_findings: list[dict[str, Any]]
+    redaction_summary: dict[str, Any]  # numbers of removed secrets and identities, never a value
     started_at: datetime | None
     completed_at: datetime | None
     evaluations: list[EvaluationSummary]
@@ -141,6 +142,8 @@ class HumanScoreOut(ResponseModel):
 
 
 class ReviewOut(ResponseModel):
+    advisory_available: bool = False
+    advisory: list[dict] | None = None
     review_id: uuid.UUID
     status: ReviewStatus
     can_finalize: bool
@@ -151,6 +154,7 @@ class ReviewOut(ResponseModel):
     evaluation_b: EvaluationOut | None
     verification: VerificationOut | None
     injection_findings: list[dict[str, Any]]
+    redaction_summary: dict[str, Any]
     reviewer_name: str | None
     human_scores: list[HumanScoreOut]
     final_score: FinalScore | None
@@ -168,6 +172,7 @@ class ReviewFinalizeRequest(RequestModel):
 
     criterion_scores: list[HumanScoreIn]
     justification: Annotated[str, text_field(30, 5000)]
+    student_feedback: Annotated[str, text_field(1, 1200)] | None = None
 
 
 class ReviewFinalizedOut(ResponseModel):
@@ -194,6 +199,8 @@ class SubmissionRow(ResponseModel):
     final_score: FinalScore | None
     source: FinalSource | None
     review_id: uuid.UUID | None
+    has_links: bool
+    links_captured: bool
 
 
 class HackathonReport(ResponseModel):
@@ -229,6 +236,13 @@ class StudentReport(ResponseModel):
     recommendations: list[str]
 
 
+class StudentFeedback(StudentReport):
+    """Explicitly public comments only. Never use the judge's private justification."""
+    weaknesses: list[str]
+    missing_evidence: list[str]
+    judge_feedback: str | None
+
+
 class SubmissionReport(ResponseModel):
     submission: SubmissionOut
     rubric: RubricOut | None
@@ -254,6 +268,8 @@ class AuditOut(ResponseModel):
     entity_id: uuid.UUID
     hackathon_id: uuid.UUID | None
     details: dict[str, Any]
+    outcome: str | None
+    request_id: str | None
     prev_hash: str | None
     record_hash: str
     created_at: datetime
@@ -263,3 +279,5 @@ class ChainReportOut(ResponseModel):
     ok: bool
     records_checked: int
     first_broken_sequence_no: int | None
+    last_hash: str | None
+    checkpoint_ok: bool | None

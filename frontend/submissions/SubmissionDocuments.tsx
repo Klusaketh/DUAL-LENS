@@ -3,7 +3,7 @@
 import { ExternalLink, FileText, FolderGit2, MonitorPlay, Trash2 } from "lucide-react";
 import { Alert, Badge, Button, Empty, linkStyle } from "@/components/ui";
 import { api } from "@/lib/api";
-import { FILE_CATEGORIES, fileSize } from "@/lib/format";
+import { dateTime, FILE_CATEGORIES, fileSize } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
 import type { FileCategory, Submission } from "@/types/api";
 
@@ -25,7 +25,7 @@ export function SubmissionDocuments({ submission, onRemove, onCategory }: {
             <div className="min-w-0 flex-1 basis-40">
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || file.purged_at !== null}
                 className={`break-all text-left ${linkStyle}`}
                 onClick={() =>
                   run(() => api.download(`/submissions/${submission.id}/files/${file.id}/download`, file.original_filename))
@@ -34,10 +34,11 @@ export function SubmissionDocuments({ submission, onRemove, onCategory }: {
                 {file.original_filename}
               </button>
               <p className="mt-0.5 text-xs text-muted">
-                {!onCategory && `${FILE_CATEGORIES[file.category]} · `}
+                {!onCategory && `${FILE_CATEGORIES[file.category]}, `}
                 {fileSize(file.size_bytes)}
                 {file.page_count && `, ${file.page_count} pages`}
                 {file.extraction_error && `. ${file.extraction_error}`}
+                {file.purged_at && `. Deleted on ${dateTime(file.purged_at)}, after the retention time`}
               </p>
             </div>
             {onCategory && (
@@ -74,7 +75,7 @@ export function ProjectText({ submission }: { submission: Submission }) {
         ["Tech stack", submission.tech_stack],
       ] as const).map(([name, text]) => text && (
         <div key={name} className="max-w-3xl">
-          <h4 className="text-xs font-medium uppercase tracking-wide text-muted">{name}</h4>
+          <h4 className="font-medium">{name}</h4>
           <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed text-soft">{text}</p>
         </div>
       ))}

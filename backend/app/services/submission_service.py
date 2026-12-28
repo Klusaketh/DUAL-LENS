@@ -1,5 +1,6 @@
 """Submissions of teams: create, edit, upload files, submit."""
 
+import logging
 import uuid
 from typing import BinaryIO
 
@@ -7,30 +8,37 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.files import cleanup, intake, policy
 from app.models import (
+    ArchiveContent,
     AuditLog,
     DocumentSegment,
     EvaluationJob,
     Hackathon,
+    RepositorySnapshot,
     Submission,
     SubmissionFile,
     TeamMember,
     User,
 )
+from app.models.submission import SubmissionConsent
 from app.models.enums import ExtractionStatus, FileCategory, SubmissionStatus
 from app.schemas.submissions import HistoryEntryOut, SubmissionCreate, SubmissionFields
 from app.security.permissions import get_team_submission
-from app.services import audit_service, document_processor, file_storage
+from app.services import audit_service, file_storage, privacy_service
 from app.services.hackathon_service import ensure_submissions_open
 from app.services.state_machine import transition
-from app.utils.errors import ConflictError, FileTooLargeError, InvalidStateError, NotFoundError
+from app.utils.errors import AppError, ConflictError, InvalidStateError, NotFoundError, ServiceUnavailableError
 from app.utils.filenames import make_unique, sanitise_filename
-from app.utils.hashing import sha256_bytes
 from app.utils.time import utc_now
+
+logger = logging.getLogger(__name__)
 
 
 def has_usable_text(submission: Submission) -> bool:
-    return any(file.extraction_status == ExtractionStatus.EXTRACTED for file in submission.active_files)
+    """At least one readable document. Source code alone does not explain a project."""
+    return any(file.extraction_status == ExtractionStatus.EXTRACTED and file.detected_mime_type != policy.ZIP.mime_type
+               for file in submission.active_files)
 
 
 def _ensure_editable(submission: Submission) -> None:
@@ -77,53 +85,25 @@ def update_submission(db: Session, student: User, submission: Submission, data: 
 
 
 def upload_file(
-    db: Session, student: User, submission_id: uuid.UUID, filename: str | None, stream: BinaryIO,
-    category: FileCategory = FileCategory.SUPPORTING,
+    db: Session, student: User, submission_id: uuid.UUID, filename: str | None, declared_type: str | None,
+    stream: BinaryIO, category: FileCategory = FileCategory.SUPPORTING,
 ) -> SubmissionFile:
-    settings = get_settings()
     submission = get_team_submission(db, student, submission_id)
     _check_upload_allowed(submission)
     db.commit()  # release the database while the file is being read
 
-    content = stream.read(settings.max_file_bytes + 1)
-    if len(content) > settings.max_file_bytes:
-        limit_mb = settings.max_file_bytes // (1024 * 1024)
-        raise FileTooLargeError(f"The file is larger than {limit_mb} MB.")
-    document_type = document_processor.detect_type(content)
-    extraction = document_processor.extract(content, document_type)
-
-    # Check again: something may have changed while we were reading.
-    db.expire_all()
-    submission = get_team_submission(db, student, submission_id)
-    _check_upload_allowed(submission)
+    try:
+        checked = intake.check(filename, declared_type, stream)
+    except AppError as error:
+        _record_refused_upload(submission, student, error)
+        raise
 
     file_id = uuid.uuid4()
-    names_in_use = {file.original_filename for file in submission.active_files}
-    record = SubmissionFile(
-        id=file_id,
-        submission_id=submission.id,
-        storage_path=file_storage.build_path(
-            submission.hackathon_id, submission.id, file_id, document_type.extension
-        ),
-        original_filename=make_unique(sanitise_filename(filename), names_in_use),
-        detected_mime_type=document_type.mime_type,
-        size_bytes=len(content),
-        sha256=sha256_bytes(content),
-        extraction_status=extraction.status,
-        extraction_error=extraction.error,
-        page_count=extraction.page_count,
-        uploaded_by=student.id,
-        category=category.value,
-        segments=[
-            DocumentSegment(
-                segment_type=segment.segment_type, segment_number=segment.number,
-                position=position, content=segment.text,
-            )
-            for position, segment in enumerate(extraction.segments, start=1)
-        ],
-    )
-    file_storage.save(record.storage_path, content)
+    storage_path = file_storage.build_path(submission.hackathon_id, submission.id, file_id, checked.file_type.extension)
+    file_storage.save(storage_path, checked.content)  # before the lock, because a hosted storage may take seconds
     try:
+        submission = _lock_for_upload(db, student, submission_id)
+        record = _file_record(submission, student, file_id, storage_path, filename, category, checked)
         submission.files.append(record)
         db.flush()
         _audit(
@@ -133,9 +113,71 @@ def upload_file(
         )
         db.commit()
     except Exception:
-        file_storage.delete(record.storage_path)  # no stored file without a database row
+        db.rollback()
+        _delete_quietly(storage_path)  # no stored file without a database row
         raise
     return record
+
+
+def _lock_for_upload(db: Session, student: User, submission_id: uuid.UUID) -> Submission:
+    """Checks again, because something may have changed while the file was being read. The project stays locked until the
+    commit: files that arrive at the same moment are counted one after the other, so the limit always holds."""
+    db.expire_all()
+    db.execute(select(Submission.id).where(Submission.id == submission_id).with_for_update())
+    submission = get_team_submission(db, student, submission_id)
+    _check_upload_allowed(submission)
+    return submission
+
+
+def _file_record(
+    submission: Submission, student: User, file_id: uuid.UUID, storage_path: str, filename: str | None,
+    category: FileCategory, checked: intake.CheckedFile,
+) -> SubmissionFile:
+    names_in_use = {file.original_filename for file in submission.active_files}
+    return SubmissionFile(
+        id=file_id,
+        submission_id=submission.id,
+        storage_path=storage_path,
+        original_filename=make_unique(sanitise_filename(filename), names_in_use),
+        detected_mime_type=checked.file_type.mime_type,
+        size_bytes=len(checked.content),
+        sha256=checked.sha256,
+        extraction_status=ExtractionStatus(checked.reading.status),
+        extraction_error=checked.reading.error,
+        page_count=checked.reading.page_count,
+        uploaded_by=student.id,
+        category=category.value,
+        malware_scan=checked.malware_scan,
+        segments=[
+            DocumentSegment(
+                segment_type=segment.segment_type, segment_number=segment.number,
+                position=position, content=segment.text,
+            )
+            for position, segment in enumerate(checked.reading.segments, start=1)
+        ],
+        archive=ArchiveContent(sources=checked.reading.sources, listing=checked.reading.listing)
+        if checked.file_type is policy.ZIP else None,
+    )
+
+
+def _delete_quietly(storage_path: str) -> None:
+    """For clean-ups after an error: the first error is the one that the user must see."""
+    try:
+        file_storage.delete(storage_path)
+    except ServiceUnavailableError:
+        logger.error("A stored file without a database row could not be deleted: %s", storage_path)
+
+
+def _record_refused_upload(submission: Submission, student: User, error: AppError) -> None:
+    """For the security overview. Never the name or the content of the file. The upload stays refused anyway."""
+    try:
+        audit_service.record_now(
+            "UPLOAD_REFUSED", "submission", submission.id, actor=student, hackathon_id=submission.hackathon_id,
+            outcome="failed" if isinstance(error, ServiceUnavailableError) else "refused",
+            details={"reason": error.details.get("reason", error.code)},
+        )
+    except Exception:
+        logger.exception("A refused upload could not be written to the audit log")
 
 
 def _check_upload_allowed(submission: Submission) -> None:
@@ -146,7 +188,7 @@ def _check_upload_allowed(submission: Submission) -> None:
 
 
 def remove_file(db: Session, student: User, submission: Submission, file_id: uuid.UUID) -> None:
-    """The file is only marked inactive, so the audit trail stays complete."""
+    """Deletes the document and its text. The row and the audit entry stay, so the history is complete."""
     _ensure_editable(submission)
     file = next((item for item in submission.active_files if item.id == file_id), None)
     if file is None:
@@ -155,10 +197,17 @@ def remove_file(db: Session, student: User, submission: Submission, file_id: uui
     db.flush()
     _audit(db, "FILE_REMOVED", submission, student, file_id=str(file_id))
     db.commit()
+    try:
+        cleanup.erase(db, file)
+        db.commit()
+    except ServiceUnavailableError:  # already removed for everybody; "python -m app.retention" tries again
+        db.rollback()
 
 
-def submit(db: Session, student: User, submission: Submission) -> Submission:
+def submit(db: Session, student: User, submission: Submission, notice_version: str) -> Submission:
     _ensure_editable(submission)
+    if notice_version != privacy_service.NOTICE_VERSION:
+        raise InvalidStateError("The privacy notice has changed. Please read the new version and submit again.")
     if not has_usable_text(submission):
         raise InvalidStateError(
             "Upload at least one document with readable text before submitting.",
@@ -168,7 +217,8 @@ def submit(db: Session, student: User, submission: Submission) -> Submission:
     submission.submitted_at = utc_now()
     db.flush()
     transition(db, submission, SubmissionStatus.DRAFT, SubmissionStatus.AWAITING_EVALUATIONS)
-    _audit(db, "SUBMISSION_SUBMITTED", submission, student)
+    db.add(SubmissionConsent(submission_id=submission.id, user_id=student.id, notice_version=notice_version))
+    _audit(db, "SUBMISSION_SUBMITTED", submission, student, privacy_notice=notice_version)
     db.commit()
     return submission
 
@@ -179,7 +229,6 @@ def reopen(db: Session, student: User, submission: Submission) -> Submission:
     if db.scalar(select(EvaluationJob).where(EvaluationJob.submission_id == submission.id)):
         raise InvalidStateError("Evaluation has already started.")
     transition(db, submission, SubmissionStatus.AWAITING_EVALUATIONS, SubmissionStatus.DRAFT)
-    from app.models.submission import RepositorySnapshot
     if snapshot := db.get(RepositorySnapshot, submission.id):
         db.delete(snapshot)
     submission.submitted_at = None

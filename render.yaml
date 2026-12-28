@@ -1,0 +1,48 @@
+# Creates the API server on Render from this file. The steps are in docs/DEPLOYMENT.md.
+# On the free plan the API and the evaluation worker share one service (backend/start.sh).
+services:
+  - type: web
+    name: dual-lens-api
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: bash start.sh
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.18
+      - key: DEPLOYMENT_MODE
+        value: hosted
+      - key: AUTH_MODE
+        value: supabase
+      - key: STORAGE_MODE
+        value: supabase
+      - key: JOB_MODE
+        value: worker
+      - key: AI_MODE
+        value: mock
+      - key: INSTITUTION_NAME
+        value: Calibo
+      - key: RETENTION_DAYS
+        value: "180"
+      - key: LOG_FORMAT
+        value: json
+      # Render asks for these values when you create the service. They are never written into this file.
+      - key: PRIVACY_CONTACT
+        sync: false
+      # Both database addresses come from "python -m app.database.roles". Never enter the owner's address here.
+      - key: DATABASE_URL
+        sync: false
+      - key: WORKER_DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

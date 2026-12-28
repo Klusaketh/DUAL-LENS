@@ -1,10 +1,20 @@
 name: Product verification
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1" # every Monday, so a new security problem in a package is seen although nobody changed the code
 permissions:
   contents: read
+# Every action is fixed to one exact version. The number after "#" is only for people.
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"] # the oldest supported version, and the version of the public server
     services:
       postgres:
         image: postgres:17
@@ -19,26 +29,63 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python }}
       - run: python -m pip install -r requirements.txt
       - run: python -m pytest -q
+      # Also when the step before failed: both databases must be seen in every run.
       - run: python -m pytest -q
+        if: ${{ !cancelled() }}
         env:
           TEST_DATABASE_URL: postgresql+psycopg://postgres:temporary-ci-only@localhost:5432/postgres
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+  browser:
+    # The complete program in Chromium, with a new demo database, scripted evaluators and invented accounts.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: python -m pip install -r requirements.txt
+        working-directory: backend
+      - run: npm ci && npx playwright install --with-deps chromium && npm run build && npm run test:browser
+        working-directory: frontend
+  packages:
+    # Known security problems in exactly the versions that we install. Every exception below needs its reason in
+    # docs/RISKS_AND_LIMITATIONS.md.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: python -m pip install pip-audit==2.10.1
+      - run: python -m pip_audit -r backend/requirements.txt --require-hashes --disable-pip --ignore-vuln CVE-2026-137940
+      - run: npm audit --audit-level=moderate
+        if: ${{ !cancelled() }}
+        working-directory: frontend

@@ -25,6 +25,7 @@ export function ErrorState({ failure, onRetry, back, className = "" }: {
   const problem = describeProblem(failure);
   const [retrying, setRetrying] = useState(false);
   const Icon = ICONS[problem.kind] ?? TriangleAlert;
+  const Heading = back ? "h1" : "h2"; // with a way back it stands for the whole page
 
   async function retry() {
     setRetrying(true);
@@ -40,7 +41,7 @@ export function ErrorState({ failure, onRetry, back, className = "" }: {
       <span className="mb-4 flex size-10 items-center justify-center rounded-full bg-danger-bg">
         <Icon aria-hidden className="size-5 text-danger" />
       </span>
-      <h2 className="text-[0.9375rem] font-semibold">{problem.title}</h2>
+      <Heading className="text-[0.9375rem] font-semibold">{problem.title}</Heading>
       <p className="mt-1 max-w-md text-sm text-muted">{problem.message}</p>
       {(problem.retry && onRetry || back) && (
         <div className="mt-5 flex flex-wrap justify-center gap-2">

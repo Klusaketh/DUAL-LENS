@@ -179,7 +179,7 @@ function Palette({ role, actions, records, complete, onClose }: {
       <div id={`${id}-list`} role="listbox" aria-label="Results" className="max-h-[min(26rem,58vh)] overflow-y-auto p-2">
         {shown.map((group) => (
           <div key={group.name} role="group" aria-labelledby={`${id}-${group.name}`} className="pb-1">
-            <p id={`${id}-${group.name}`} className="px-2.5 pb-1 pt-2 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted">
+            <p id={`${id}-${group.name}`} className="px-2.5 pb-1 pt-2 text-xs font-medium text-muted">
               {group.name}
             </p>
             {group.items.map((command) => {

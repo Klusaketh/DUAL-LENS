@@ -2,7 +2,7 @@
 
 import { RefreshCw, ScrollText } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Empty, Loading, Table } from "@/components/ui";
+import { Alert, Badge, Button, Card, Empty, Loading, Table } from "@/components/ui";
 import { api } from "@/lib/api";
 import { dateTime, label } from "@/lib/format";
 import { useAction } from "@/lib/hooks";
@@ -51,11 +51,15 @@ export function AuditTable({ hackathonId }: { hackathonId?: string }) {
               <td className="tabular-nums text-muted">{entry.sequence_no}</td>
               <td className="whitespace-nowrap text-soft">{dateTime(entry.created_at)}</td>
               <td className="whitespace-nowrap text-soft">{entry.actor_name ?? "System"}</td>
-              <td className="whitespace-nowrap font-medium">{label(entry.action)}</td>
+              <td className="whitespace-nowrap font-medium">
+                {label(entry.action)}
+                {entry.outcome && entry.outcome !== "success" && <span className="ml-2"><Badge status="failed" text={label(entry.outcome)} /></span>}
+              </td>
               <td className="min-w-72 break-all text-xs text-muted">
                 {Object.entries(entry.details)
                   .map(([name, value]) => `${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`)
                   .join(", ")}
+                {entry.request_id && <span className="mt-0.5 block font-mono text-[0.6875rem]">Request {entry.request_id}</span>}
               </td>
               <td className="font-mono text-xs text-muted" title={entry.record_hash}>{entry.record_hash.slice(0, 10)}…</td>
             </tr>

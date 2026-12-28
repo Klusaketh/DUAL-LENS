@@ -7,14 +7,19 @@ import { Alert, Badge, Card, Loading, PageHeader } from "@/components/ui";
 import { AuditTrail } from "@/evaluations/AuditTrail";
 import { CriteriaComparison } from "@/evaluations/CriteriaComparison";
 import { EvaluatorPanel } from "@/evaluations/EvaluatorPanel";
+import { EvidencePackageCard } from "@/evaluations/EvidencePackageCard";
 import { VerificationSummary } from "@/evaluations/VerificationSummary";
 import { RequireRole, useAuth } from "@/lib/auth";
-import { dateTime, score } from "@/lib/format";
+import { dateTime, findingText, reasonText, score } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
 import { SourceReview } from "@/reviews/SourceReview";
+import { Advisory } from "@/dashboard/Studies";
 import { FinalizeForm } from "@/reviews/FinalizeForm";
 import { ProjectText, SubmissionDocuments } from "@/submissions/SubmissionDocuments";
 import type { InjectionFinding, Review } from "@/types/api";
+
+/** Reasons why a project came here without any evaluation. */
+const NOTHING_SENT = ["SANITIZATION_FAILED", "FILE_HELD"];
 
 export default function ReviewWorkspacePage() {
   return (
@@ -28,7 +33,7 @@ function ReviewWorkspace() {
   const { reviewId } = useParams<{ reviewId: string }>();
   const { user } = useAuth();
   const { data: review, failure, reload } = useApi<Review>(`/reviews/${reviewId}`);
-  const back = user?.role === "evaluator" ? { href: "/evaluator", text: "Review center" } : { href: "/reviews", text: "Human reviews" };
+  const back = user?.role === "evaluator" ? { href: "/evaluator", text: "My decisions" } : { href: "/reviews", text: "Judge decisions" };
   if (!review) return failure ? <ErrorState failure={failure} onRetry={reload} back={back} /> : <Loading lines={6} />;
   const { submission, evaluation_a, evaluation_b, verification } = review;
   const evaluated = (evaluation_a ?? evaluation_b) !== null;
@@ -39,15 +44,19 @@ function ReviewWorkspace() {
       <PageHeader
         breadcrumbs={[back]}
         title={submission.project_title}
-        description={`${submission.team_name} · ${submission.hackathon_title}`}
+        description={`${submission.team_name} in ${submission.hackathon_title}`}
         actions={<Badge status={submission.status} />}
       />
       <InjectionWarning findings={review.injection_findings} />
+      <Advisory key={review.review_id} review={review} />
       {evaluated ? (
         // A new key after the decision, so the summary loads the final result too.
         <VerificationSummary key={review.status} submissionId={submission.id} />
       ) : (
-        <Alert look="info">No AI evaluated this submission. The decision is completely yours.</Alert>
+        <Alert look="info">
+          No AI evaluated this project. The decision is completely yours.
+          {NOTHING_SENT.filter((code) => verification?.reasons.includes(code)).map((code) => ` ${reasonText(code)}.`)}
+        </Alert>
       )}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="@container min-w-0 space-y-6">
@@ -70,16 +79,17 @@ function ReviewWorkspace() {
             <ProjectText submission={submission} />
             <div className="mt-5"><SubmissionDocuments submission={submission} /></div>
           </Card>
+          {evaluated && <EvidencePackageCard submissionId={submission.id} />}
         </div>
         <div className="space-y-6 xl:sticky xl:top-20">
           <section aria-labelledby="decision" className="rounded-xl border border-line bg-surface shadow-card">
             <div className="flex items-start gap-3 border-b border-line px-5 py-4">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-eval-b-bg">
-                <UserCheck aria-hidden className="size-4 text-eval-b" />
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-human-bg">
+                <UserCheck aria-hidden className="size-4 text-human" />
               </span>
               <div>
-                <h2 id="decision" className="text-[0.9375rem] font-semibold">Human decision</h2>
-                <p className="mt-0.5 text-[0.8125rem] text-muted">Your scores become the final result. The AI results stay stored unchanged.</p>
+                <h2 id="decision" className="text-[0.9375rem] font-semibold">{user?.role === "evaluator" ? "Your decision" : "The judge's decision"}</h2>
+                <p className="mt-0.5 text-[0.8125rem] text-muted">These scores become the final result. Both AI results stay stored unchanged.</p>
               </div>
             </div>
             <div className="p-5"><Decision review={review} onDone={reload} /></div>
@@ -98,7 +108,7 @@ function Decision({ review, onDone }: { review: Review; onDone: () => Promise<vo
     return (
       <div className="space-y-4 text-sm">
         <Alert look="success">
-          Finalized by {review.reviewer_name} with <strong className="font-semibold">{score(review.final_score)}</strong> points
+          Decided by {review.reviewer_name} with <strong className="font-semibold">{score(review.final_score)}</strong> points
           {review.finalized_at && ` on ${dateTime(review.finalized_at)}`}.
         </Alert>
         <dl className="divide-y divide-line">
@@ -117,17 +127,15 @@ function Decision({ review, onDone }: { review: Review; onDone: () => Promise<vo
     );
   }
   if (review.can_finalize) return <FinalizeForm review={review} onDone={onDone} />;
-  return <Alert look="info">Only an assigned evaluator can decide. You can read this page.</Alert>;
+  return <Alert look="info">Only an assigned judge can decide. You can read this page.</Alert>;
 }
 
 function InjectionWarning({ findings }: { findings: InjectionFinding[] }) {
   if (findings.length === 0) return null;
   return (
     <Alert look="warning">
-      The documents may contain instructions for the AI:{" "}
-      {findings
-        .map((item) => `${item.source}${item.location ? ` ${item.location}` : ""} (${item.patterns.join(", ")})`)
-        .join("; ")}
+      <p className="font-medium">Some text may try to give instructions to the AI. Please read these places yourself.</p>
+      <ul className="mt-1 space-y-0.5">{findings.map((item, index) => <li key={index}>{findingText(item)}</li>)}</ul>
     </Alert>
   );
 }

@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -53,6 +54,7 @@ class SubmissionFile(CreatedAt, Base):
         CheckConstraint("size_bytes <= 15728640", name="max_15_mb"),
         CheckConstraint("length(sha256) = 64", name="sha256_length"),
         CheckConstraint("category IN ('presentation', 'documentation', 'supporting')", name="category"),
+        CheckConstraint("malware_scan IN ('skipped', 'clean')", name="malware_scan"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -70,8 +72,11 @@ class SubmissionFile(CreatedAt, Base):
     uploaded_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     is_active: Mapped[bool] = mapped_column(default=True)
     category: Mapped[str] = mapped_column(String(20), default="supporting")
+    malware_scan: Mapped[str] = mapped_column(String(10), default="skipped", server_default="skipped")
+    purged_at: Mapped[datetime | None] = mapped_column(UtcDateTime)  # deleted by the retention job
 
     segments: Mapped[list["DocumentSegment"]] = relationship(order_by="DocumentSegment.position")
+    archive: Mapped["ArchiveContent | None"] = relationship()  # only for a ZIP file
 
 
 class DocumentSegment(CreatedAt, Base):
@@ -90,11 +95,34 @@ class DocumentSegment(CreatedAt, Base):
     content: Mapped[str] = mapped_column(Text)
 
 
+class ArchiveContent(CreatedAt, Base):
+    """What was read from an uploaded project archive (ZIP). The archive itself is never unpacked."""
+
+    __tablename__ = "archive_contents"
+
+    file_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("submission_files.id"), primary_key=True)
+    sources: Mapped[dict[str, str]] = mapped_column(JsonType)  # path -> text
+    listing: Mapped[list[dict[str, Any]]] = mapped_column(JsonType)  # every file with a status and a reason
+
+
+class SubmissionConsent(CreatedAt, Base):
+    """Who accepted which version of the privacy notice, once for every time a project is handed in."""
+
+    __tablename__ = "submission_consents"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    submission_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("submissions.id"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    notice_version: Mapped[str] = mapped_column(String(20))
+
+
 class RepositorySnapshot(CreatedAt, Base):
     __tablename__ = "repository_snapshots"
     submission_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("submissions.id"), primary_key=True)
     revision: Mapped[str | None] = mapped_column(String(40))
     sources: Mapped[dict] = mapped_column(JsonType)
+    # Every file of the repository with a status and a reason. Empty for copies from before version 2.0.
+    listing: Mapped[list[dict[str, Any]]] = mapped_column(JsonType, default=list, server_default="[]")
     demo_reachable: Mapped[bool | None]
 
 

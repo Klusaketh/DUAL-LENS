@@ -42,9 +42,9 @@ def openai_refusal() -> httpx2.Response:
     return openai_reply("", output=[message])
 
 
-def claude_reply(text: str, stop_reason: str = "end_turn") -> httpx2.Response:
+def claude_reply(text: str, stop_reason: str = "end_turn", model: str = "test-claude-model") -> httpx2.Response:
     body = {
-        "id": "msg_test", "type": "message", "role": "assistant", "model": "test-claude-model",
+        "id": "msg_test", "type": "message", "role": "assistant", "model": model,
         "content": [{"type": "text", "text": text}], "stop_reason": stop_reason, "stop_sequence": None,
         "usage": {"input_tokens": 1300, "output_tokens": 360},
     }

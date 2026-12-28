@@ -46,7 +46,7 @@ export function SubmissionForm({ hackathonId, submission, onChange }: {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form method="post" onSubmit={submit} className="space-y-4">
       <Field label="Project name"><input {...bind("project_title")} required minLength={3} maxLength={200} /></Field>
       <Field label="Description" hint="What does the project do, and how? Up to 5000 characters.">
         <textarea {...bind("project_description")} rows={4} required maxLength={5000} />
@@ -61,10 +61,10 @@ export function SubmissionForm({ hackathonId, submission, onChange }: {
         <input {...bind("tech_stack")} maxLength={500} />
       </Field>
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="GitHub URL (optional)" hint="Must start with https://. Links are not scored automatically.">
+        <Field label="GitHub URL (optional)" hint="A public repository. Its code is read once after the deadline, as evidence for both evaluators.">
           <input {...bind("github_url")} type="url" pattern="https://.+" />
         </Field>
-        <Field label="Demo URL (optional)" hint="Must start with https://">
+        <Field label="Demo URL (optional)" hint="Only the organizer can open it. Judges are told whether the link answers. The AI evaluators do not see it.">
           <input {...bind("demo_url")} type="url" pattern="https://.+" />
         </Field>
       </div>

@@ -7,7 +7,6 @@ import uuid
 
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
 from app.models.submission import RepositorySnapshot
 from app.models import Evaluation, EvaluationJob, FinalResult, ManualReview, VerificationResult
 from app.models.enums import AIProvider, FinalSource, JobStatus, SubmissionStatus, VerificationDecision
@@ -36,7 +35,10 @@ def _snapshot(evaluation: Evaluation | None) -> EvalSnapshot | None:
     )
 
 
-def verify_and_route(db: Session, job: EvaluationJob, *, interrupted: bool = False) -> VerificationResult:
+def verify_and_route(
+    db: Session, job: EvaluationJob, *, interrupted: bool = False, sanitization_failed: bool = False,
+    file_held: bool = False,
+) -> VerificationResult:
     """Does not commit: the caller commits everything together or nothing."""
     by_provider = {evaluation.provider: evaluation for evaluation in job.evaluations}
     evaluation_a = by_provider.get(AIProvider.OPENAI)
@@ -51,8 +53,9 @@ def verify_and_route(db: Session, job: EvaluationJob, *, interrupted: bool = Fal
             injection_suspected=bool(job.injection_findings),
             repository_unverified=bool(job.submission.github_url and not (snapshot and snapshot.sources)),
             interrupted=interrupted,
+            sanitization_failed=sanitization_failed,
+            file_held=file_held,
         ),
-        get_settings().score_threshold,
     )
     verification = VerificationResult(
         id=uuid.uuid4(),

@@ -2,6 +2,9 @@
 
 Run from the backend folder:  python -m app.database.migrate
 
+It connects as the owner of the database: MIGRATION_DATABASE_URL, or DATABASE_URL when that is
+empty (a local database). The running programs use weaker roles, see app/database/roles.py.
+
 Each file runs once, in name order, inside its own transaction. The table
 schema_migrations remembers which files ran and a hash of their content, so a
 file that was changed after it ran is reported instead of silently skipped.
@@ -16,6 +19,7 @@ from pathlib import Path
 from sqlalchemy import Engine, create_engine, text
 
 from app.config import BACKEND_DIR, get_settings
+from app.database.session import postgres_options
 
 MIGRATIONS_DIR = BACKEND_DIR.parent / "supabase" / "migrations"
 
@@ -82,11 +86,17 @@ def apply_migrations(engine: Engine, migrations: list[Migration] | None = None) 
     return newly_applied
 
 
-def main() -> None:
-    url = get_settings().database_url
+def owner_url() -> str:
+    settings = get_settings()
+    url = settings.migration_database_url or settings.database_url
     if url.startswith("sqlite"):
         sys.exit("DATABASE_URL points to SQLite. Set it to a PostgreSQL database first.")
-    engine = create_engine(url)
+    return url
+
+
+def main() -> None:
+    url = owner_url()
+    engine = create_engine(url, connect_args=postgres_options(url), hide_parameters=True)
     try:
         applied = apply_migrations(engine)
     except MigrationError as error:

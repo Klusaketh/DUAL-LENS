@@ -6,7 +6,7 @@ import { useState } from "react";
 import { FilterBar, FilterSelect, matches } from "@/components/FilterBar";
 import { ErrorState } from "@/components/ErrorState";
 import { Alert, Badge, ButtonLink, Card, Empty, linkStyle, Loading, PageHeader, Table } from "@/components/ui";
-import { AgreementChart } from "@/dashboard/AgreementChart";
+import { AgreementMap } from "@/dashboard/AgreementMap";
 import { allRows } from "@/dashboard/overview";
 import { DifferenceCell } from "@/dashboard/ScoreCells";
 import { useOverview } from "@/dashboard/useOverview";
@@ -16,8 +16,8 @@ import { score } from "@/lib/format";
 const VIEWS = [
   { value: "", text: "All results" },
   { value: "auto_finalized", text: "Auto-finalized" },
-  { value: "manual_review_required", text: "Human review required" },
-  { value: "manually_finalized", text: "Finalized by human" },
+  { value: "manual_review_required", text: "Waits for a judge" },
+  { value: "manually_finalized", text: "Decided by a judge" },
   { value: "running", text: "Evaluating" },
   { value: "failed", text: "Failed" },
 ];
@@ -35,7 +35,7 @@ function Evaluations() {
   const { data, error, failure, reload } = useOverview(user!.role);
   const [search, setSearch] = useState("");
   const [view, setView] = useState("");
-  const header = <PageHeader title="Evaluations" description="Both AI totals of every evaluated project, the difference and the decision of the verification engine." />;
+  const header = <PageHeader title="Evaluations" description="Both AI totals of every evaluated project, and what the 5-mark rule made of them." />;
   if (!data) return <>{header}{failure ? <ErrorState failure={failure} onRetry={reload} /> : <Loading lines={6} />}</>;
 
   const rows = allRows(data.hackathons, data.reports).filter((row) => !["draft", "awaiting_evaluations"].includes(row.status));
@@ -49,8 +49,8 @@ function Evaluations() {
       {header}
       <Alert>{error}</Alert>
       {compared.length > 0 && (
-        <Card title="Evaluator A and B by project" description="Each line connects both totals. A long, amber line means the evaluators disagree.">
-          <AgreementChart rows={compared} />
+        <Card title="Do the two evaluators agree?" description="Each mark is one project. Inside the grey band the totals are at most 5 marks apart.">
+          <div className="max-w-[34rem]"><AgreementMap rows={compared} /></div>
         </Card>
       )}
       <Card flush title={`${shown.length} of ${rows.length} evaluated projects`}>
@@ -67,11 +67,11 @@ function Evaluations() {
               <tr key={row.submission_id}>
                 <td className="min-w-52">
                   <Link href={`/submissions/${row.submission_id}`} className={linkStyle}>{row.project_title}</Link>
-                  <p className="text-xs text-muted">{row.team_name} · {row.hackathon_title}</p>
+                  <p className="text-xs text-muted">{row.team_name}, {row.hackathon_title}</p>
                 </td>
                 <td className="font-medium tabular-nums">{score(row.total_a)}</td>
                 <td className="font-medium tabular-nums">{score(row.total_b)}</td>
-                <td><DifferenceCell row={row} /></td>
+                <td><DifferenceCell row={row} status={row.status} /></td>
                 <td><Badge status={row.status} /></td>
                 <td className="font-semibold tabular-nums">{score(row.final_score)}</td>
                 <td className="text-right">

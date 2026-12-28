@@ -14,8 +14,10 @@ class AuditLog(CreatedAt, Base):
     __tablename__ = "audit_logs"
     __table_args__ = (
         CheckConstraint("actor_type IN ('user', 'system')", name="actor_type"),
+        CheckConstraint("outcome IN ('success', 'refused', 'failed')", name="outcome"),
         Index("ix_audit_logs_entity", "entity_type", "entity_id"),
         Index("ix_audit_logs_hackathon_created", "hackathon_id", "created_at"),
+        Index("ix_audit_logs_request_id", "request_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -27,5 +29,8 @@ class AuditLog(CreatedAt, Base):
     entity_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     hackathon_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("hackathons.id"))
     details: Mapped[dict[str, Any]] = mapped_column(JsonType, default=dict)
+    # Both are empty in entries from before version 1.2.
+    outcome: Mapped[str | None] = mapped_column(String(10))
+    request_id: Mapped[str | None] = mapped_column(String(36))  # the same ID as in the error message
     prev_hash: Mapped[str | None] = mapped_column(String(64))
     record_hash: Mapped[str] = mapped_column(String(64))

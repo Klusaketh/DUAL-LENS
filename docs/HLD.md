@@ -7,9 +7,9 @@
 | Project | Dual Lens |
 | Team | Deep Spark |
 | Document | High-Level Design |
-| Version | 0.1 (Phase 1 draft) |
-| Date | 2026-12-04 |
-| Status | Used for the prototype. The team confirms it before production |
+| Version | 0.4 (version 2.0 of the program) |
+| Date | 2026-12-27 |
+| Status | Checked against the code of version 2.0. The team confirms it before production |
 
 ### Team
 
@@ -22,13 +22,14 @@
 | 5 | 2300040035 | Naishadh Vytla |
 | 6 | 2300031006 | Pathuri Lakshmi Pradeepthi |
 
-Individual responsibilities: to be confirmed by the team.
+Project roles: see `README.md`.
 
 ### Version history
 
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-04 | First draft for Phase 1 review |
+| 0.4 | 2026-12-27 | Version 2.0: reading process, evidence pipeline, similarity check, monitoring, backups (sections 5, 9, 11, 13–19) |
 
 ---
 
@@ -57,7 +58,9 @@ Manual judging of many hackathon submissions is slow, and different judges read 
 
 **In scope (MVP):** authentication and roles, hackathons, teams, rubrics with versioning, PDF/DOCX/PPTX upload and text extraction, two AI provider adapters, schema validation, deterministic verification with the inclusive 5-mark rule, automatic finalization, manual review with justification, audit logs, basic dashboards, comparison screen, tests, documentation.
 
-**Excluded:** see `REQUIREMENTS.md` §7 (code execution, repository analysis, video/images, OCR, RAG, Redis/Celery, Realtime, PDF export, more providers, fine-tuning).
+**Added since the MVP:** up to 20 files of a public GitHub repository, one structured text for both evaluators, a similarity check inside one hackathon, appeals, certificates, a security page and backups.
+
+**Excluded:** code execution, video and images, OCR, Redis/Celery, Realtime, more providers, a third evaluator, fine-tuning, and every comparison with other hackathons or the internet. See `REQUIREMENTS.md` §7.
 
 ## 6. Stakeholders and user roles
 
@@ -106,8 +109,10 @@ flowchart TB
     subgraph Backend["FastAPI backend"]
         API["REST API v1 + auth and role checks"]
         SUBSVC["Submission and rubric services"]
-        DOCP["Document processor"]
-        ORCH["Evaluation orchestrator"]
+        DOCP["File rules, virus check, reading process"]
+        CLEAN["Redaction: secrets and identities"]
+        PIPE["Evidence pipeline: submission.md"]
+        ORCH["Evaluation orchestrator - separate worker"]
         subgraph AI["AI adapters: separate, no shared state"]
             OA["OpenAI evaluator - Evaluator A"]
             CL["Claude evaluator - Evaluator B"]
@@ -118,6 +123,7 @@ flowchart TB
         REV["Manual review service"]
         AUD["Audit service"]
         REP["Reporting service"]
+        SIM["Similarity check - only shown to people"]
     end
 
     subgraph Supabase["Supabase"]
@@ -128,6 +134,7 @@ flowchart TB
 
     OPENAI["OpenAI API"]
     ANTH["Anthropic API"]
+    GITHUB["GitHub API - public repositories"]
 
     Browser -->|"login"| AUTH
     Browser -->|"HTTPS + JWT"| API
@@ -136,7 +143,11 @@ flowchart TB
     API --> REP
     SUBSVC --> DOCP
     SUBSVC --> ST
-    API --> ORCH
+    API --> SIM
+    SUBSVC --> GITHUB
+    DB --> CLEAN
+    CLEAN --> PIPE
+    PIPE --> ORCH
     ORCH --> OA
     ORCH --> CL
     OA --> OPENAI
@@ -149,10 +160,10 @@ flowchart TB
     VER --> DB
     REV --> DB
     AUD --> DB
-    API -.->|"verify JWT"| AUTH
+    API -.->|"is this token valid?"| AUTH
 ```
 
-*Dotted line: the backend checks the login token against Supabase Auth's signing keys.*
+*Dotted line: the backend asks Supabase Auth whether the login token is valid. It reuses the answer for at most 60 seconds, but asks its own database for every request.*
 
 ## 10. Technology stack and justification
 
@@ -168,9 +179,9 @@ flowchart TB
 | AI provider A | OpenAI API | Strong models with structured JSON output | From spec |
 | AI provider B | Anthropic Claude API | Different company and training → less likely to make the *same* mistake | From spec |
 | Documents | PyMuPDF, python-docx, python-pptx | Mature libraries with page/paragraph/slide access | From spec |
-| Background work | FastAPI BackgroundTasks + job table | Enough for MVP volume | **OD-01 approved for prototype** (image shows Redis + Celery) |
+| Background work | Job table, and a separate worker process on a server (`python -m app.worker`). On a laptop the API does the work itself | Enough for one event at a time | **OD-01 approved for prototype** (image shows Redis + Celery) |
 | Status updates | Polling | Goes through backend permission checks | **OD-02 approved for prototype** (image shows Realtime) |
-| Testing | pytest, mocked providers; Playwright later for E2E | Free, repeatable tests | Proposed |
+| Testing | pytest with mocked providers, Node test runner, Playwright in a real browser | Free, repeatable tests | In use |
 | Deployment | Vercel (frontend), Render (backend), Supabase, Docker for local | From spec | From spec |
 
 **Important honesty note:** using two providers *reduces* the chance that one model's quirk decides a score. It does **not** guarantee fairness: both models can share the same bias (for example, preferring long, confident writing).
@@ -182,7 +193,10 @@ flowchart TB
 | Next.js frontend | Screens, forms, client-side validation for convenience, polling status | Hold API keys; be the only place a permission is checked |
 | API layer (`backend/app/api`) | Routes, request/response schemas, JWT verification, role checks, consistent errors | Contain scoring logic |
 | Submission & rubric services | Hackathons, teams, submissions, rubric versions and approval | Allow editing an approved rubric |
-| Document processor | Validate files by content, extract text with page/slide/paragraph references, report extraction status | Execute anything; silently drop content |
+| Redaction service | Remove secrets, names and addresses before the input package is frozen; count what was removed | Store a removed value; let an uncleaned text reach a provider |
+| File rules and reading process | Check kind, size and content, look for viruses, extract text with page/slide/paragraph references in a separate process without keys | Execute anything; silently drop content |
+| Evidence pipeline | Put every readable file into one of 23 sections of `submission.md`, and write one line for every file with its status | Use an AI; leave out a file without saying it |
+| Similarity check | Compare the projects of one hackathon on request, and show the equal places | Change a score, start a review or call a project "copied" |
 | Evaluation orchestrator | Build one immutable input package; launch two independent evaluations; record each separately; retries; job state | Pass one evaluator's output to the other |
 | OpenAI / Claude adapters | Turn the package into a provider request; parse the response; report token usage and errors | Share mutable objects; decide finalization |
 | Output validator | Strict Pydantic validation, criterion completeness, ranges, recalculated totals, evidence check | Trust the model's provider name or total |
@@ -229,10 +243,11 @@ flowchart LR
 flowchart LR
     S(["Student"]) -->|"1 upload files"| P1["Validate and store file"]
     P1 -->|"file + SHA-256"| D1[("Private storage")]
-    P1 --> P2["Extract text with page / slide refs"]
+    P1 --> P2["Extract text in a separate process, with page / slide refs"]
     P2 -->|"segments"| D2[("submission_files + document_segments")]
     O(["Organizer"]) -->|"2 approve rubric"| D3[("rubrics + rubric_criteria")]
-    O -->|"3 start evaluation"| P3["Build immutable input package"]
+    O -->|"3 start evaluation"| P3["Remove secrets and identities, build submission.md, freeze it"]
+    P3 -->|"text, hash, list of files"| D9[("evidence_packages")]
     D2 --> P3
     D3 --> P3
     P3 -->|"package copy"| P4A["Evaluator A call"]
@@ -260,9 +275,11 @@ Note: evaluator A's and B's results only meet **after** both are stored, inside 
 flowchart TD
     START["Organizer starts evaluation"] --> CHK{"Submission has usable text and an approved rubric?"}
     CHK -->|"no"| NOTEXT["No AI call - status per OD-12"]
-    CHK -->|"yes"| PKG["Build immutable input package and store its hash"]
-    PKG --> CALLA["Call Evaluator A - OpenAI"]
-    PKG --> CALLB["Call Evaluator B - Claude"]
+    CHK -->|"yes"| PKG["Clean the text, build submission.md, store it with its hash"]
+    PKG --> SAFE{"Cleaned for sure, and unchanged?"}
+    SAFE -->|"no: no AI call"| MR
+    SAFE -->|"yes"| CALLA["Call Evaluator A - OpenAI"]
+    SAFE -->|"yes"| CALLB["Call Evaluator B - Claude"]
     CALLA --> RA{"Response received after up to 2 retries?"}
     CALLB --> RB{"Response received after up to 2 retries?"}
     RA -->|"no"| FA["Evaluation A = failed"]
@@ -290,21 +307,21 @@ flowchart LR
     USER(["User browser"]) -->|"HTTPS"| VERCEL["Vercel: Next.js frontend"]
     USER -->|"HTTPS login"| SAUTH["Supabase Auth"]
     VERCEL -->|"HTTPS REST + JWT"| RENDER["Render: FastAPI backend - Docker image"]
-    RENDER -->|"TLS SQL, service role"| SDB[("Supabase PostgreSQL")]
+    RENDER -->|"TLS SQL, one limited login each for API and worker"| SDB[("Supabase PostgreSQL")]
     RENDER -->|"service role"| SST[("Supabase Storage - private bucket")]
-    RENDER -->|"verify JWT signing keys"| SAUTH
+    RENDER -->|"is this token valid?"| SAUTH
     RENDER -->|"HTTPS, API key"| OAI["OpenAI API"]
     RENDER -->|"HTTPS, API key"| ANT["Anthropic API"]
     subgraph SECRETS["Backend environment variables only"]
         K1["OPENAI_API_KEY"]
         K2["ANTHROPIC_API_KEY"]
         K3["SUPABASE_SERVICE_ROLE_KEY"]
-        K4["DATABASE_URL"]
+        K4["DATABASE_URL, WORKER_DATABASE_URL"]
     end
     SECRETS -.-> RENDER
 ```
 
-Local development: `docker-compose.yml` runs the backend; the frontend runs with `npm run dev`; a Supabase project (cloud or local CLI) provides the database. Nothing about deployment has been tested yet; it will be verified in Phase 9.
+Local development: `docker-compose.yml` runs the backend; the frontend runs with `npm run dev`; without other settings the database is a local SQLite file. The hosted setup was only tested with fake services and a local PostgreSQL, never with real accounts (`DEPLOYMENT.md`).
 
 ## 15a. Use case diagram
 
@@ -361,23 +378,26 @@ flowchart LR
 
 | Layer | Control |
 |---|---|
-| Identity | Supabase Auth; backend verifies JWT signature, expiry and audience on each request |
-| Authorization | Role + ownership checks in FastAPI dependencies; RLS on every table as defense in depth; students get 404 for others' data |
-| Secrets | Only in backend environment variables; `.env.example` holds placeholders |
-| Uploads | Content-type sniffing, parse check, size limits, sanitised names, private bucket, no execution |
+| Identity | Supabase Auth; for each request the backend checks that the token is valid (it asks Supabase, answers are reused for at most 60 seconds) and that the login was not ended on the server |
+| Authorization | Role + ownership checks in FastAPI dependencies; two limited database logins and RLS on every table as defense in depth; students get 404 for others' data. [ACCESS_CONTROL_MATRIX.md](ACCESS_CONTROL_MATRIX.md) is compared with the program by a test |
+| Secrets | Only in backend environment variables; `.env.example` holds placeholders; secrets inside a submission are removed before the evaluation, and every log line is cleaned |
+| Requests | Limits for size, time and number of requests; security headers and a content security policy on the website |
+| Uploads | Name, type and content must fit together; reading in a separate process without keys; limits for size, pages, time and memory; optional virus check; private bucket; no execution. [FILE_PROCESSING_SECURITY.md](FILE_PROCESSING_SECURITY.md) |
 | AI input | Fixed system prompt; rubric and rules separated from untrusted submission text inside clear delimiters; structured output; strict validation |
 | AI output | Treated as untrusted data; provider set by adapter; totals recalculated; evidence matched against extracted text |
-| Integrity | Approved rubrics immutable; final results one per submission; audit log append-only + hash chain |
-| Transport | HTTPS everywhere; TLS to database |
+| Integrity | Approved rubrics immutable; final results one per submission and equal to their decision; audit log append-only + hash chain, written in the same transaction as the change |
+| Transport | HTTPS everywhere; TLS to database, with the certificate of the service when `DATABASE_CA_FILE` is set |
+| Watching | Log of every request without personal data, `/ready`, a security page for admins, tested backups |
 
-Prompt-injection defenses **reduce** risk; they cannot eliminate it. Details will be in `SECURITY_DESIGN.md` (Phase 2).
+Prompt-injection defenses **reduce** risk; they cannot eliminate it. [SECURITY_SUMMARY.md](SECURITY_SUMMARY.md) gives the overview, [SECURITY_DESIGN.md](SECURITY_DESIGN.md) the design, and [RISKS_AND_LIMITATIONS.md](RISKS_AND_LIMITATIONS.md) what is still open.
 
 ## 17. Scalability approach
 
-- The MVP runs evaluations as background tasks with job state in PostgreSQL (OD-01). Volume target: tens to hundreds of submissions.
-- Code keeps "what to run" (orchestrator) separate from "how it is run" (task runner), so Celery + Redis can replace BackgroundTasks without changing the evaluation logic.
+- Evaluations are rows in a job table. One worker process takes them (OD-01). Volume target: tens to hundreds of submissions.
+- Code keeps "what to run" (orchestrator) separate from "how it is run" (worker), so Celery + Redis can replace the worker without changing the evaluation logic.
+- The similarity check compares up to 200 projects in about 25 seconds, one comparison at a time.
 - Provider concurrency is limited by a configurable limit to stay within rate limits.
-- Stateless backend → more Render instances can be added later.
+- The limits for requests are counted in the memory of one API process. With several API instances each one counts for itself.
 
 ## 18. External integrations
 
@@ -388,6 +408,8 @@ Prompt-injection defenses **reduce** risk; they cannot eliminate it. Details wil
 | Supabase Auth | Login, JWT | Login unavailable → users cannot sign in; no data change possible |
 | Supabase PostgreSQL | All records | Transactions; failed writes roll back; no partial finalization |
 | Supabase Storage | Private files | Upload failure reported to user; no record created without a stored file |
+| GitHub API | Public files of a project, at most 20 | The project goes on without them, and the list of files says why |
+| ClamAV (optional) | Virus check | Not reachable → the upload is refused with 503 |
 
 ## 19. Risks and mitigations
 
@@ -400,10 +422,14 @@ Prompt-injection defenses **reduce** risk; they cannot eliminate it. Details wil
 | Floating-point error at the threshold | Medium | `Decimal` / `NUMERIC`; tests at exactly 5.0 |
 | Double finalization from retries | Medium | Unique constraint on final result; status compare-and-set; idempotency keys |
 | Data leak between teams | High | Backend ownership checks + RLS + security tests |
+| A submission contains passwords or API keys | High | Removed before the package is frozen; nothing is sent when cleaning fails; the organizer sees a notice |
 | Cost overrun | Low–Medium | Organizer-triggered runs; token limits; usage recorded per evaluation |
 | Long submissions cut off | Medium | Identical truncation + visible limitation (OD-13) |
 | Extraction failure | Medium | Explicit statuses; no AI call without usable text (OD-12) |
+| A harmful document crashes or blocks the server | Medium | Separate reading process with limits; the API goes on |
+| Copied projects stay unnoticed, or a team is suspected wrongly | Medium | Similar places are shown to the organizer; never a score change, never an automatic decision |
+| Loss of data | High | `python -m app.backup`, tested by restoring; who does it and how often is open (BCK-02) |
 
 ## 20. Assumptions and limitations
 
-See `ASSUMPTIONS_AND_OPEN_DECISIONS.md` for A-01 … A-10 and OD-01 … OD-25. Key limitations: text-only evaluation; AI scores can be biased or wrong even when two providers agree; repeated runs of the same model may give slightly different scores; names inside uploaded documents are sent to providers.
+See `ASSUMPTIONS_AND_OPEN_DECISIONS.md` for A-01 … A-10 and all decisions OD-01 … OD-90. Key limitations: text-only evaluation; AI scores can be biased or wrong even when two providers agree; repeated runs of the same model may give slightly different scores; the names of the team are removed before the evaluation, but other names inside a document can reach the providers.

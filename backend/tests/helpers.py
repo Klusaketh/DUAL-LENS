@@ -13,10 +13,15 @@ from app.ai.input_package import CriterionSpec, EvaluationInputPackage, SourceSe
 from app.ai.prompts import PROMPT_VERSION
 from app.database.session import write_session
 from app.demo.documents import make_pdf
-from app.models import User
+from app.models import User, UserSession
+from app.files.archive import EntryStatus
 from app.models.enums import AIProvider, UserRole
+from app.pipeline.classify import Category
+from app.pipeline.collect import UPLOAD, SourceFile
+from app.pipeline.markdown import Document, ProjectText
 from app.security.auth import create_access_token
 from app.seed import EXAMPLE_RUBRIC
+from app.services.privacy_service import NOTICE_VERSION
 
 # --- Data for unit tests ---------------------------------------------------------
 
@@ -29,8 +34,15 @@ REPORT_PAGES = (
 )
 
 
-def make_package(pages: tuple[str, ...] = REPORT_PAGES, title: str = "Unit Test Project") -> EvaluationInputPackage:
+def make_package(
+    pages: tuple[str, ...] = REPORT_PAGES, title: str = "Unit Test Project", **project: str
+) -> EvaluationInputPackage:
     file_id = uuid.uuid4()
+    segments = tuple(SourceSegment(uuid.uuid4(), file_id, "report.pdf", "page", number, text)
+                     for number, text in enumerate(pages, start=1))
+    report = SourceFile(UPLOAD, "report.pdf", "report.pdf", Category.DOCUMENTATION, "", EntryStatus.ACCEPTED, "",
+                        1000, "sha256:0", segments=segments)
+    text = ProjectText(title, **{"description": "A short description.", **project})
     return EvaluationInputPackage(
         job_id=uuid.uuid4(),
         submission_id=uuid.uuid4(),
@@ -40,17 +52,14 @@ def make_package(pages: tuple[str, ...] = REPORT_PAGES, title: str = "Unit Test 
         rubric_hash="0" * 64,
         problem_statement="Build something useful.",
         project_title=title,
-        project_description="A short description.",
+        markdown=Document("DL-0000000000", text, [report]).render(segments),
         criteria=tuple(
             CriterionSpec(
                 uuid.uuid4(), c.criterion_key, c.name, c.description, c.max_score, c.evaluation_guidance, None
             )
             for c in EXAMPLE_RUBRIC.criteria
         ),
-        segments=tuple(
-            SourceSegment(uuid.uuid4(), file_id, "report.pdf", "page", number, text)
-            for number, text in enumerate(pages, start=1)
-        ),
+        segments=segments,
         truncated=False,
     )
 
@@ -133,8 +142,11 @@ class World:
         with write_session() as db:
             user = User(id=uuid.uuid4(), email=email, full_name=f"Test {role.value}", role=role)
             db.add(user)
+            db.flush()
+            login = UserSession(id=uuid.uuid4(), user_id=user.id)
+            db.add(login)
             db.commit()
-            return {"Authorization": f"Bearer {create_access_token(user.id)}"}
+            return {"Authorization": f"Bearer {create_access_token(user.id, login.id)}"}
 
     def user_id(self, headers: Headers) -> str:
         return ok(self.client.get("/api/v1/users/me", headers=headers))["id"]
@@ -185,7 +197,8 @@ class World:
 
     def submit(self, submission_id: str, student: Headers | None = None) -> Response:
         path = f"/api/v1/submissions/{submission_id}/submit"
-        return self.client.post(path, headers=student or self.student)
+        body = {"accept_privacy_notice": True, "notice_version": NOTICE_VERSION}
+        return self.client.post(path, json=body, headers=student or self.student)
 
     def submitted(self, hackathon_id: str, title: str, student: Headers | None = None) -> str:
         submission_id = self.draft(hackathon_id, title, student)

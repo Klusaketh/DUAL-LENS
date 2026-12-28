@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Alert, Loading } from "@/components/ui";
-import { api, SESSION_EXPIRED, SESSION_RESTORED, token } from "@/lib/api";
-import { hosted, identity } from "./identity";
+import { api, ApiError, SESSION_EXPIRED, SESSION_RESTORED, token } from "@/lib/api";
+import { belongsToThisTab, hosted, identity } from "./identity";
+import { SECOND_FACTOR_REQUIRED } from "./secondFactor";
 import type { Role, User } from "@/types/api";
 
 export const HOME: Record<Role, string> = {
@@ -23,6 +24,8 @@ interface Auth {
   /** Logs in again on the open page. Another account opens its own start page. */
   resume: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  /** Ends the logins on all devices. Throws when the server cannot be reached, because then nothing has ended. */
+  logoutEverywhere: () => Promise<void>;
   /** Loads the own account again, for example after the name was changed. */
   refresh: () => Promise<void>;
 }
@@ -38,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (hosted) {
       const { data } = identity().auth.onAuthStateChange((event, session) => {
+        if (!belongsToThisTab(session)) return;
         if (!session) {
           token.clear();
           setUser(null);
@@ -91,7 +95,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function resume(email: string, password: string) {
     const before = user;
-    const signedIn = await signIn(email, password);
+    let signedIn: User;
+    try {
+      signedIn = await signIn(email, password);
+    } catch (problem) {
+      if (!(problem instanceof ApiError && problem.code === SECOND_FACTOR_REQUIRED)) throw problem;
+      window.location.replace("/login"); // the login page asks for the code
+      return;
+    }
     if (before?.id === signedIn.id) window.dispatchEvent(new Event(SESSION_RESTORED));
     else router.replace(HOME[signedIn.role]);
   }
@@ -100,16 +111,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await api.get<User>("/users/me"));
   }
 
-  function logout() {
-    if (hosted) void identity().auth.signOut({ scope: "local" }).then(() => router.replace("/login"));
+  function leave() {
     token.clear();
     setExpired(false);
     setUser(null);
     router.replace("/login");
   }
 
+  function logout() {
+    // The server ends the login too, so a copied token is useless. The page does not wait for it.
+    if (token.get()) void api.post("/auth/logout", {}).catch(() => undefined);
+    if (hosted) void identity().auth.signOut({ scope: "local" }).then(() => router.replace("/login"));
+    leave();
+  }
+
+  async function logoutEverywhere() {
+    await api.post("/auth/logout", { everywhere: true });
+    if (hosted) await identity().auth.signOut({ scope: "global" });
+    leave();
+  }
+
   return (
-    <AuthContext.Provider value={{ user, ready, expired, login, resume, logout, refresh }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, ready, expired, login, resume, logout, logoutEverywhere, refresh }}>{children}</AuthContext.Provider>
   );
 }
 

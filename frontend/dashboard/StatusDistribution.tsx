@@ -3,10 +3,10 @@ import type { HackathonReport, SubmissionStatus } from "@/types/api";
 
 const PARTS: { statuses: SubmissionStatus[]; text?: string; colour: string }[] = [
   { statuses: ["auto_finalized"], colour: "bg-success" },
-  { statuses: ["manually_finalized"], colour: "bg-brand-2" },
+  { statuses: ["manually_finalized"], colour: "bg-human" },
   { statuses: ["manual_review_required"], colour: "bg-warning" },
   { statuses: ["evaluating", "awaiting_verification"], text: "Evaluating", colour: "bg-brand" },
-  { statuses: ["awaiting_evaluations"], text: "Waiting for evaluation", colour: "bg-[#a3a6a0]" },
+  { statuses: ["awaiting_evaluations"], text: "Waiting for evaluation", colour: "bg-muted" },
   { statuses: ["draft"], colour: "bg-line-strong" },
   { statuses: ["failed"], colour: "bg-danger" },
 ];

@@ -72,6 +72,7 @@ class ClaudeEvaluator(BaseEvaluator):
         return ProviderReply(
             output_text="".join(block.text for block in response.content if block.type == "text"),
             raw_response=raw_response,
+            model_id=response.model,
             input_tokens=response.usage.input_tokens,
             output_tokens=response.usage.output_tokens,
         )
