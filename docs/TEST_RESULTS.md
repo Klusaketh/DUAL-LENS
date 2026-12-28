@@ -4,6 +4,13 @@
 
 The static build passed in local Chromium at 360, 390 and 1440 pixels. Checked the six example projects, filters, three evaluation outcomes including 80 and 85 → 82.5, horizontal fit and the absence of requests to external hosts. The deployed HTML, script, stylesheet and Academy logo returned HTTP 200. These checks cover only the public sample walkthrough.
 
+## Branch verification · 28 December 2026
+
+- The SQLite run before adding the staging launcher passed 903 tests, with 32 PostgreSQL-only skips. A Python database adapter emitted a deprecation warning.
+- The frontend type check and production build succeeded. All 56 unit tests and 11 Chromium scenarios passed. The first browser run used the system Python interpreter and failed before the tests started. Pointing `PYTHON` at the virtual environment interpreter fixed it.
+- The focused run of `test_staging.py`, `test_marks_limit.py` and `test_test_plan.py` passed 72 tests. The suites overlap.
+- An isolated staging database recorded all 22 application migrations. All 39 public tables had row-level security enabled. The submissions bucket was private. This verifies schema configuration only.
+
 ## Academy demo update on 2.1 · 28 December 2026
 
 These checks ran in a Linux workspace with invented submissions, local databases and simulated external services. Python 3.12.16, Node 24.24.0 and local PostgreSQL 16.2 were used. Each row is a separate run. The suites overlap.

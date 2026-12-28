@@ -10,6 +10,19 @@ Production release remains blocked. The archived instructions for the original 2
 4. Check that the API and worker agree on mode and model allowlists. For an older event that has no selection row, confirm that existing recorded provider IDs match the configuration. Do not silently substitute a new model.
 5. For rollback, keep the new installation intact for investigation and restore the paired old build and tested backup into a new environment. Reconcile activity after the backup separately. This particular rollback on a hosted server has not been rehearsed. Do not drop the new tables in place.
 
+## Singapore staging
+
+The public sample walkthrough has its own static deployment. The staging website is a protected Next.js preview. Its only Supabase credential is the publishable key. Configure the preview URL as the allowed origin and use it for Supabase Auth redirects as described in [deployment notes](DEPLOYMENT.md).
+
+The staging web service uses `backend` as its root and `python staging.py` as its start command. It uses the hosted settings from `render.yaml` with scripted evaluators. While setup is incomplete, only `GET /api/v1/health` returns 200 with `waiting_for_configuration`. The application and worker are offline and `/api/v1/ready` returns 503. No student data belongs here.
+
+1. After migrations, issue separate login passwords for `dual_lens_app` and `dual_lens_worker`. Keep them in the hosting service as `STAGING_API_PASSWORD` and `STAGING_WORKER_PASSWORD`. Never use the owner password. The launcher builds the two encrypted session URLs at startup.
+2. In the project's Connect panel, find **Session pooler** on port 5432. Put only the Singapore hostname in `SUPABASE_POOLER_HOST`. Use the actual host for this project.
+3. In the backend service settings only, set `SUPABASE_SERVICE_KEY` to a Supabase secret key. Set `PRIVACY_CONTACT` to an approved, monitored mailbox. Its address is displayed in the privacy notice. A contact is never granted administrator privileges automatically.
+4. Set `CORS_ORIGINS` to the exact protected preview origin. Restart the service. The launcher passes control to `start.sh` with the normal hosted checks. Confirm readiness, private storage and worker activity before testing with fictional submissions. Create the first admin only after verifying the intended account.
+
+The standard production startup command and the deployment approval checklist remain unchanged.
+
 ## Before a pilot
 
 | Owner | Required evidence |

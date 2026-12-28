@@ -6,6 +6,8 @@
 - Recorded approval to display the Academy name and logo on the website. Certificates remain unbranded.
 - Added ignore rules for local review material and generated presentation files.
 
+- Added a staging-only launcher that keeps the API and worker offline until required settings are present. It uses separate restricted logins and the normal hosted startup script.
+
 ## 2026-12-28 · Local product work on 2.1
 
 - The public demo, sign-in screen and workspace share the Academy logo. The certificate stays independent. The offline walkthrough uses six sample projects.
